@@ -1,3 +1,4 @@
-[submodule "cmake"]
-	path = cmake
-	url = https://cloud.listenai.com/listenai/cmake.git
+[submodule "OpenRTX"]
+	path = OpenRTX
+	url = git@github.com:EA5JQP/OpenRTX.git
+	branch = c62_dsp

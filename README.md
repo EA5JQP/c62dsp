@@ -1,3 +1,49 @@
+# hifi4-base (CSK6 / c62 port)
+
+Base project for writing software for the HiFi4 DSP ("CP") of the ListenAI CSK6
+on the c62 board. It is ListenAI's `hifi4-base` SDK (XOS, BSP, drivers, URPC,
+logging) plus a board port that produces an image the c62 ARM firmware
+(OpenRTX, submodule) can load and boot.
+
+## Quick start
+
+```bash
+git submodule update --init      # OpenRTX (ARM firmware, branch c62_dsp)
+sudo ./create_containers.sh      # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa)
+./build_c62.sh                   # DSP app (apps/hello_world) + ARM firmware
+./flash_c62.sh                   # flash both over serial, then picocom
+```
+
+After flashing, **power-cycle the device in NORMAL mode**. Expected UART output
+(printed by the ARM side from shared PSRAM):
+
+```
+[DSP] prime=0xcafe0001  mac=0xbeef0004
+[DSP] prime=0xcafe0002  mac=0xbeef0008
+```
+
+DIAG0 (`0xCAFE_nnnn`) advances by 1 per second and DIAG1 (`0xBEEF_nnnn`) by 4 per
+second (the ARM firmware still labels them `prime`/`mac` from the earlier demo).
+
+Build options: `APP=<dir under apps/>`, `DSP_ONLY=1`,
+`CMAKE_ARGS="-DDSP_UART_LOG=ON -DCSK6_CHIP=CSK6001_MPW"`.
+
+## Layout
+
+```
+apps/<app>/          one CP application per directory (CMake project)
+boards/c62/          boot header + linker script + entry.S + diag helpers
+cmake/sdk.cmake      stand-in for ListenAI's (unavailable) cmake/sdk.py tooling
+modules/             vendor SDK libraries: xos, bsp, driver, debug(dbg), urpc, opicpy
+arch/min-rt/         vendor LSP (generic; images built with it do NOT boot on c62)
+OpenRTX/             [submodule] ARM firmware that loads/boots the DSP
+docs/                mailbox/IPC investigation + history from helloworld_c62dsp
+```
+
+---
+
+## Original vendor README
+
 hifi4-base
 ==========
 

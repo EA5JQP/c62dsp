@@ -17,4 +17,11 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     urpc
 )
 
-set_link_script(${PROJECT_NAME} ${SDK_PATH}/arch/min-rt)
+# DSP-side UART log (UART2 TX on PB8). Off by default: check PB8 is free on
+# your board / not claimed by the ARM pinctrl before enabling.
+option(DSP_UART_LOG "Enable CP UART logging (UART2 TX @ PB8)" OFF)
+if(DSP_UART_LOG)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE DSP_UART_LOG=1)
+endif()
+
+set_link_script(${PROJECT_NAME} ${SDK_PATH}/boards/c62)

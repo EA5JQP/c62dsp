@@ -1,3 +1,10 @@
 .vscode
 .flexlmrc
-build
+build/
+OpenRTX/build/
+*.bin
+*.elf
+*.map
+*.o
+*.d
+.DS_Store
