@@ -4,7 +4,14 @@
  * Ported from helloworld_c62dsp/c62_dsp_hello/boards/c62_dsp.ld (proven to boot):
  *   - 0x48-byte boot header at the start of PSRAM, read by the AP-side loader
  *   - vectors linked in PSRAM at 0x60008700 (header VECBASE), copied to IRAM by entry.S
+ *   - SDK fast data (.dram0.*) in HiFi4 Data RAM 0 at 0x5FDE0000, copied/zeroed
+ *     by entry.S
  *   - everything else (code, data, bss, heap, stack) in PSRAM
+ *   - .sharedmem.* (LUNA/NPU command blocks and small NPU buffers) in HiFi4
+ *     Data RAM 1 at 0x5FEA0000, the 128KB "sharedmem1" segment ListenAI's own
+ *     Thinker LSP and the stock c62 DSP firmware use. Loaded from PSRAM and
+ *     copied/zeroed by entry.S. 0x5FE00000-0x5FEA0000 (640KB) stays free for
+ *     NPU working memory (Thinker's SHARE_MEM).
  *
  * Vector offsets match the vendor min-rt LSP (arch/min-rt): each vector has a
  * 4-byte literal slot right before it, which the SDK's XOS vectors (built with
@@ -20,7 +27,14 @@ MEMORY
 {
   iram_seg       : org = 0x5ff00000, len = 0x40000
   psram_seg      : org = 0x60000000, len = 4M
+  /* HiFi4 Data RAM 1 (768KB, uncached alias 0x48000000); LUNA maps 0x5FE00000
+   * to NPU address 0. The first 640KB is the AP's SHMEM (0x28000000, unused by
+   * OpenRTX) and is left to the application; the last 128KB holds .sharedmem. */
+  sharedmem_seg  : org = 0x5fea0000, len = 128K
   share_sram_seg : org = 0x200c0000, len = 64k
+  /* HiFi4 Data RAM 0 (local, uncached). The stock image keeps the SDK's
+   * _FAST_DATA there too: driver state, DMA bookkeeping, XOS interrupt stack. */
+  dram0_seg      : org = 0x5fde0000, len = 128K
 }
 
 SECTIONS
@@ -101,15 +115,16 @@ SECTIONS
     *(.fini.literal) KEEP(*(.fini))
     *(.ResetHandler.text)
     *(.literal .text .literal.* .text.* .stub)
-    /* SDK "fast" code/data (_FAST_FUNC_RO etc.) simply runs from PSRAM here */
+    /* SDK "fast" code/data (_FAST_FUNC_RO etc.) simply runs from PSRAM here.
+     * Not IRAM: the CSK6 gives the HiFi4 only ~4KB of usable IRAM (the stock
+     * image's boot header says 0x1000 and it uses <2.5KB of it); code linked
+     * at 0x5FF01C28 never ran. Hot paths can be locked into the I-cache. */
     *(.iram0.literal .iram0.text .iram.text)
     *(.sram.literal .sram.text .rtos.literal .rtos.text .clib.literal .clib.text)
-    *(.sharedmem.literal .sharedmem.text)
     _etext = .;
 
     . = ALIGN(4);
     *(.rodata .rodata.* .sram.rodata .clib.rodata .rtos.rodata)
-    *(.dram0.rodata .dram1.rodata .sharedmem.rodata)
     KEEP(*(.eh_frame))
     . = ALIGN(4);
     KEEP(*crtbegin.o(.ctors)) KEEP(*(EXCLUDE_FILE(*crtend.o) .ctors)) KEEP(*(SORT(.ctors.*))) KEEP(*(.ctors))
@@ -118,7 +133,7 @@ SECTIONS
     /* Image is loaded straight into PSRAM, so .data needs no copy */
     . = ALIGN(4);
     _data_start = .;
-    *(.data .data.* .sdata .sdata.* .sram.data .dram0.data .dram1.data .sharedmem.data)
+    *(.data .data.* .sdata .sdata.* .sram.data)
     *(.clib.data .clib.percpu.data .rtos.percpu.data .rtos.data)
     /* XOS interrupt stack + handler table */
     . = ALIGN(16);
@@ -133,11 +148,55 @@ SECTIONS
     _bss_start = .;
     *(.dynsbss .sbss .sbss.* .scommon .dynbss)
     *(.bss .bss.* COMMON)
-    *(.sram.bss .dram0.bss .dram1.bss .sharedmem.bss)
+    *(.sram.bss)
     *(.clib.bss .clib.percpu.bss .rtos.percpu.bss .rtos.bss)
     . = ALIGN(4);
     _bss_end = .;
   } > psram_seg
+
+  /* SDK "fast" data (_FAST_DATA_VI/_ZI, _DMA: driver state, DMA channel
+   * bookkeeping, the 8KB XOS interrupt stack) in Data RAM 0, as in the stock
+   * image, instead of PSRAM: the codec DMA interrupt path touches it every
+   * 10 ms and must finish within the ~170 us the codec FIFOs last.
+   * Initialized part loaded from PSRAM and copied by entry.S, rest zeroed. */
+  .dram0.data : ALIGN(16)
+  {
+    _dram0_data_start = .;
+    *(.dram0.rodata .dram1.rodata .dram0.data .dram1.data)
+    . = ALIGN(4);
+    _dram0_data_end = .;
+  } > dram0_seg AT > psram_seg
+  _dram0_data_load = LOADADDR(.dram0.data);
+
+  .dram0.bss (NOLOAD) : ALIGN(16)
+  {
+    _dram0_bss_start = .;
+    *(.dram0.bss .dram1.bss)
+    . = ALIGN(4);
+    _dram0_bss_end = .;
+  } > dram0_seg
+
+  /* NPU-visible data. LUNA keeps its command blocks in .sharedmem.text.* and
+   * parameter blocks in .sharedmem.bss; LUNA operands must live here too. */
+  .sharedmem : ALIGN(16)
+  {
+    _sharedmem_start = .;
+    *(.sharedmem.literal .sharedmem.literal.*)
+    *(.sharedmem.text .sharedmem.text.*)
+    *(.sharedmem.rodata .sharedmem.rodata.*)
+    *(.sharedmem.data .sharedmem.data.*)
+    . = ALIGN(4);
+    _sharedmem_end = .;
+  } > sharedmem_seg AT > psram_seg
+  _sharedmem_load = LOADADDR(.sharedmem);
+
+  .sharedmem.bss (NOLOAD) : ALIGN(16)
+  {
+    _sharedmem_bss_start = .;
+    *(.sharedmem.bss .sharedmem.bss.*)
+    . = ALIGN(4);
+    _sharedmem_bss_end = .;
+  } > sharedmem_seg
 
   /* Consumed by crt1-boards (linked via the min-rt specs, but not executed). */
   .bss.table : ALIGN(4)

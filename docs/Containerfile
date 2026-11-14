@@ -1,0 +1,47 @@
+# Cadence HiFi 4 DSP toolchain
+
+FROM docker.io/ubuntu:22.04
+
+WORKDIR /opt/hifi4
+
+# Extract toolchain archives
+ADD XtensaTools_RI_2021_7_linux.tar.zst /opt/hifi4/
+ADD venus_hifi4_linux-2021.7.tar.zst /opt/hifi4/
+
+# Install build tools + west
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        cmake \
+        git \
+        make \
+        ninja-build \
+        python3 \
+        python3-pip \
+        xxd && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip3 install --no-cache-dir west
+
+# Fix parameter paths
+RUN INSTALL_DIR=/opt/hifi4/RI-2021.7-linux && \
+    TOOLS_DIR="${INSTALL_DIR}/XtensaTools" && \
+    CORE_DIR="${INSTALL_DIR}/venus_hifi4" && \
+    PARAMS_FILE="${CORE_DIR}/config/venus_hifi4-params" && \
+    echo "4831c09090" | xxd -r -p -s 0x8f56 - "${TOOLS_DIR}/Tools/lib/tenlp.so" && \
+    sed -i "s|/././home/xpgcust/tree/RI-2021.7/ib/tools/swtools-x86_64-linux|${TOOLS_DIR}|g" "${PARAMS_FILE}" && \
+    sed -i "s|/././project/cust/genapp/RI-2021.7/build/listenai_sw/swupgrade/venus_hifi4/351139/RI-2021.7/venus_hifi4|${CORE_DIR}|g" "${PARAMS_FILE}" && \
+    sed -i "s|/././usr/xtensa/tools-8.0|${TOOLS_DIR}/Tools|g" "${PARAMS_FILE}" && \
+    mkdir /usr/xtensa && ln -s "${TOOLS_DIR}" "/usr/xtensa/tools-8.0"
+
+# Create user account
+RUN useradd -m build
+USER build
+
+WORKDIR /home/build
+
+# Environment setup
+ENV XTENSA_SYSTEM="/opt/hifi4/RI-2021.7-linux/venus_hifi4/config"
+ENV XTENSA_TOOLS="/opt/hifi4/RI-2021.7-linux/XtensaTools/Tools"
+ENV XTENSA_CORE="venus_hifi4"
+ENV PATH="/opt/hifi4/RI-2021.7-linux/XtensaTools/bin:/opt/hifi4/RI-2021.7-linux/XtensaTools/llvm/bin:${PATH}"
+

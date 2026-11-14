@@ -43,6 +43,8 @@
 #define CSK_MBX_CP_CTRL_GET_LK        (0x40)   //get lock status of CP mailbox
 #define CSK_MBX_CP_CTRL_NOTIFY        (0x50)   //notify AP, the next package can receive
 #define CSK_MBX_CP_CTRL_GET_RX        (0x60)   //get receive buffer
+#define CSK_MBX_CP_CTRL_WITHDRAW      (0x70)   //c62: withdraw CP->AP messages the AP has not read (W1C)
+#define CSK_MBX_CP_CTRL_GET_TX        (0x80)   //c62: pending CP->AP message bits (0 = AP read them all)
 
 #define CSK_MBX_EVENT_SEND_COMPLETE     (1UL << 0)  // Data Send completed
 #define CSK_MBX_EVENT_RECEIVE_COMPLETE  (1UL << 1)  // Data Receive completed

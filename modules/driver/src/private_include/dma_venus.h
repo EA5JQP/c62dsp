@@ -468,6 +468,9 @@ extern uint32_t dma_channel_get_status (uint8_t ch);
 */
 extern uint32_t dma_channel_get_count (uint8_t ch);
 
+// c62 port: current source / destination address of a channel
+extern uint32_t dma_channel_cur_addr (uint8_t ch, uint8_t dst);
+
 
 /**
   \fn          uint32_t dma_channel_abort (uint8_t ch, uint8_t wait_done)

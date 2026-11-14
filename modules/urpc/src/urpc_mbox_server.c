@@ -9,6 +9,7 @@
 #include <string.h>
 #include <xtensa/config/core.h>
 #include "xos.h"
+#include "xos_timer.h"
 #include <xtensa/xtutil.h>
 //#include "FreeRTOS.h"
 //#include "queue.h"
@@ -24,6 +25,8 @@ static urpc_server_stub URPC_MBOX_SERVER_STUB;
 //static SemaphoreHandle_t send_sema;
 XOS_MSGQ_ALLOC(send_sema, 1, sizeof(uint32_t));
 static uint8_t state = 0;
+static volatile uint8_t s_ap_lost;	/* see urpc_mbox_send_server() */
+static volatile uint32_t s_withdrawn;
 static urpc_handle rpc_ep0_handles[] = {
 		{NULL, URPC_FLAG_RESPONSE | URPC_FLAG_ASYNC, URPC_DESC("id0")},
 		{ping_handler, URPC_FLAG_RESPONSE | URPC_FLAG_SYNC, URPC_DESC("ping")}
@@ -35,11 +38,15 @@ static int8_t mbox_cb(uint32_t event, uint32_t param)
 	int8_t ret = 0;
 	switch(event) {
 	case CSK_MBX_EVENT_RECEIVE_COMPLETE:
+		s_ap_lost = 0;	/* the AP talks to us: it is alive (again) */
 		ret = _urpc_recv_notify_server((urpc_server_stub *)&URPC_MBOX_SERVER_STUB, URPC_CONN_SERVER, param);
 		break;
 	case CSK_MBX_EVENT_SEND_COMPLETE:
 //		xSemaphoreTakeFromISR(send_sema, NULL);
-		xos_msgq_get(send_sema, &param);
+		/* never block in the ISR: the token may have been released by a
+		 * send timeout already (see urpc_mbox_send_server) */
+		if (!xos_msgq_empty(send_sema))
+			xos_msgq_get(send_sema, &param);
 		break;
 	default:
 //		CLOGD("rx err\n");
@@ -48,11 +55,55 @@ static int8_t mbox_cb(uint32_t event, uint32_t param)
 	return ret;
 }
 
+/*
+ * c62 port: survive an AP reboot while the CP runs.
+ *
+ * Each send waits until the AP has read the previous message (send_sema, one
+ * slot). When the AP reboots (power-off on the C62 is a reset, and so is every
+ * J-Link flash), one CP->AP message stays unread in the mailbox. The rebooting
+ * AP enables its mailbox interrupt (urpc ap_zephyr install_mbx_isr, POST_KERNEL
+ * 0) long before it reloads the CP or registers a handler, so that stale
+ * message lands in Default_Handler and the AP hangs until a power cycle.
+ *
+ * So: if the AP has not read a message within URPC_MBOX_SEND_TIMEOUT_MS, the
+ * message is withdrawn and later sends are dropped (reported as sent) until
+ * the AP sends something again. A rebooted AP never does: it reloads the CP.
+ * A merely slow AP loses one message, which the LSF streams tolerate (their
+ * consumers and producers re-read the shared indices).
+ */
+#define URPC_MBOX_SEND_TIMEOUT_MS   20
+
+uint32_t urpc_mbox_server_withdrawn(void)
+{
+	return s_withdrawn | (s_ap_lost ? 0x80000000u : 0);
+}
+
 int8_t urpc_mbox_send_server(urpc_connection* s_conn, uint8_t* buf, uint16_t chn)
 {
 //	xSemaphoreGive(send_sema);
-	uint32_t tmp = 0;
-	xos_msgq_put(send_sema, &tmp);
+	uint32_t tmp = 0, pending = 0, ps;
+
+	if (s_ap_lost)
+		return URPC_SUCCESS;
+
+	if (xos_msgq_put_timeout(send_sema, &tmp,
+				 xos_msecs_to_cycles(URPC_MBOX_SEND_TIMEOUT_MS)) != XOS_OK) {
+		ps = xos_disable_interrupts();
+		MBX_Control(s_conn, CSK_MBX_CP_CTRL_GET_TX, &pending);
+		if (pending) {
+			MBX_Control(s_conn, CSK_MBX_CP_CTRL_WITHDRAW, NULL);
+			s_ap_lost = 1;
+			s_withdrawn++;
+		}
+		/* that message will never be acknowledged: release its token */
+		if (!xos_msgq_empty(send_sema))
+			xos_msgq_get(send_sema, &tmp);
+		xos_restore_interrupts(ps);
+		if (s_ap_lost)
+			return URPC_SUCCESS;
+		/* the AP had read it, the acknowledgement was just late: go on */
+		xos_msgq_put(send_sema, &tmp);
+	}
 	return urpc_mbox_send(s_conn, buf, chn);
 }
 

@@ -1816,6 +1816,15 @@ void dma_channel_clear_xfer_status(uint8_t ch)
     }
 }
 
+/* c62 port: current source / destination address of a channel. */
+uint32_t dma_channel_cur_addr (uint8_t ch, uint8_t dst)
+{
+    if (ch >= DMA_NUMBER_OF_CHANNELS)
+        return 0;
+    return dst ? DMA_CHANNEL(ch)->DAR : DMA_CHANNEL(ch)->SAR;
+}
+
+
 /**
   \fn          uint32_t dma_channel_get_count (uint8_t ch)
   \brief       Get number of transferred data

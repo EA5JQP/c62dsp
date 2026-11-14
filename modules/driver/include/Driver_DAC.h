@@ -438,4 +438,7 @@ int32_t DAC_EQ_Clear(void *dac_grp, uint8_t wait_done);
 void* DAC01();
 
 
+// c62 port: where the playback DMA reads now (dac_venus.c)
+uint32_t DAC_DmaAddr(void *dac_grp);
+
 #endif /* __DRIVER_DAC_H */
