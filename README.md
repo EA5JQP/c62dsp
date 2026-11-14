@@ -12,6 +12,8 @@ git submodule update --init      # OpenRTX (ARM firmware, branch c62_dsp)
 sudo ./create_containers.sh      # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa)
 ./build_c62.sh                   # DSP app (apps/hello_world) + ARM firmware
 ./flash_c62.sh                   # flash both over serial, then picocom
+./build_flash_c62.sh [--flash]   # DSP + ARM (podman, ~/Repos/OpenRTX) joined
+                                 # into one image; --flash burns it in one run
 ```
 
 After flashing, **power-cycle the device in NORMAL mode**. Expected UART output
@@ -37,7 +39,8 @@ cmake/sdk.cmake      stand-in for ListenAI's (unavailable) cmake/sdk.py tooling
 modules/             vendor SDK libraries: xos, bsp, driver, debug(dbg), urpc, opicpy
 arch/min-rt/         vendor LSP (generic; images built with it do NOT boot on c62)
 OpenRTX/             [submodule] ARM firmware that loads/boots the DSP
-docs/                mailbox/IPC investigation + history from helloworld_c62dsp
+tools/jlink_diag.sh  read DSP diag words over J-Link (see docs/jlink.md)
+docs/                J-Link guide, mailbox/IPC investigation, history from helloworld_c62dsp
 ```
 
 ---

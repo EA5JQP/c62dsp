@@ -1734,3 +1734,10 @@ dac_apc_event(uint32_t event_info, uint32_t usr_param)
         dac->info->cb_event(dac_event_info, dac->info->usr_param);
     }
 }
+
+/* c62 port: where the playback DMA reads now (progress within a Send buffer). */
+uint32_t DAC_DmaAddr(void *dac_grp)
+{
+    DAC_GRP *dac = safe_dac_grp(dac_grp);
+    return dac ? apc_dual_channel_dma_addr(dac->apc_dch) : 0;
+}

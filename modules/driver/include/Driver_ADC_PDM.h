@@ -462,4 +462,7 @@ ADC_PDM_Six_Receive(void *adc01_grp, void *adc23_grp, void *dac01_grp, uint32_t 
 
 #endif // USE_DIGTAL_ECHO
 
+// c62 port: where the capture DMA writes now (adc_pdm_venus.c)
+uint32_t ADC_PDM_DmaAddr(void *adc_pdm_grp);
+
 #endif /* __DRIVER_ADC_PDM_H */

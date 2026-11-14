@@ -8,3 +8,6 @@ OpenRTX/build/
 *.o
 *.d
 .DS_Store
+
+# Cadence Xtensa toolchain / core archives: licensed and too large for git
+docs/*.tar.zst

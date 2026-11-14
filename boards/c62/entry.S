@@ -18,6 +18,18 @@
 /* Shared-PSRAM status words read by the ARM side (see include/c62_diag.h) */
 #define C62_STATUS_HI   0x607   /* 0x607 << 20 = 0x60700000 */
 
+/* Boot stage marker for SWD debugging: last stage reached, in the Data RAM 1
+ * diag mirror at 0x5FEBF040 (AP 0x280BF040). Clobbers a13/a14. */
+.macro STAGE n
+    movi    a13, 0x5FEBF040
+    movi    a14, \n
+    s32i    a14, a13, 0
+    dhwb    a13, 0
+    dsync
+.endm
+
+
+
 .section .entry_code, "ax"
 .align 4
 .global _bootstrap_entry
@@ -28,6 +40,15 @@ _bootstrap_entry:
     movi.n  a4, 0x42
     s32i.n  a4, a3, 0
     dhwb    a3, 0
+    dsync
+    /* same word mirrored in HiFi4 Data RAM 1 (0x5FEBF000 = AP 0x280BF000): readable over SWD */
+    movi    a5, 0x5FE
+    slli    a5, a5, 20
+    movi    a6, 0xBF
+    slli    a6, a6, 12
+    add     a5, a5, a6          /* 0x5FEBF000 */
+    s32i.n  a4, a5, 0
+    dhwb    a5, 0
     dsync
 
     /* optional pre-init hook from header word 1 */
@@ -51,6 +72,14 @@ _bootstrap_entry:
     movi.n  a4, 1
     s32i.n  a4, a3, 0
     dhwb    a3, 0
+    dsync
+    movi    a5, 0x5FE
+    slli    a5, a5, 20
+    movi    a6, 0xBF
+    slli    a6, a6, 12
+    add     a5, a5, a6          /* 0x5FEBF000 */
+    s32i.n  a4, a5, 0
+    dhwb    a5, 0
     dsync
 
     movi    a4, 0x63
@@ -145,9 +174,11 @@ _dsp_start:
     dsync
 
     /* VECBASE = 0x5FF00000 (IRAM, matching production firmware) */
+    /* VECBASE = 0x5FF00000 (IRAM, matching production firmware) */
     movi    a2, 0x5FF00000
     wsr.vecbase a2
     rsync
+    STAGE   0x201
 
     .extern __stack
     .extern _bss_start
@@ -155,6 +186,18 @@ _dsp_start:
     .extern main
 
     movi    a1, __stack
+
+    /* Zero the base save area below the initial frame. The window-overflow handler
+     * (_WindowOverflow8: l32e a0, a1, -12) reads the "caller's sp" from there for the
+     * oldest frame and then stores through it. .stack is NOLOAD, so it holds whatever
+     * the ARM copied in after the image (0xFF flash fill): garbage a0 faults inside the
+     * handler (double exception, endless loop). The standard crt1 zeroes this too. */
+    movi    a3, 0
+    addi    a2, a1, -16
+    s32i    a3, a2, 0
+    s32i    a3, a2, 4
+    s32i    a3, a2, 8
+    s32i    a3, a2, 12
 
     /* Zero .bss */
     movi    a4, _bss_start
@@ -165,6 +208,59 @@ _dsp_start:
     addi    a4, a4, 4
     bltu    a4, a5, 7b
 8:
+
+    /* Copy .sharedmem (NPU command blocks) from its PSRAM load address to
+     * Data RAM 1, then zero .sharedmem.bss. Both ranges are word-aligned. */
+    .extern _sharedmem_load
+    .extern _sharedmem_start
+    .extern _sharedmem_end
+    .extern _sharedmem_bss_start
+    .extern _sharedmem_bss_end
+    movi    a2, _sharedmem_load
+    movi    a4, _sharedmem_start
+    movi    a5, _sharedmem_end
+    bgeu    a4, a5, 10f
+9:  l32i.n  a6, a2, 0
+    s32i.n  a6, a4, 0
+    addi    a2, a2, 4
+    addi    a4, a4, 4
+    bltu    a4, a5, 9b
+10:
+    movi    a4, _sharedmem_bss_start
+    movi    a5, _sharedmem_bss_end
+    bgeu    a4, a5, 12f
+11: s32i.n  a3, a4, 0
+    addi    a4, a4, 4
+    bltu    a4, a5, 11b
+12:
+    /* SDK fast data in Data RAM 0 (c62_dsp.ld .dram0.*): copy, then zero bss.
+     * Before any C code and before XOS enables interrupts: the XOS interrupt
+     * stack lives there. */
+    .extern _dram0_data_load
+    .extern _dram0_data_start
+    .extern _dram0_data_end
+    .extern _dram0_bss_start
+    .extern _dram0_bss_end
+    movi    a2, _dram0_data_load
+    movi    a4, _dram0_data_start
+    movi    a5, _dram0_data_end
+    bgeu    a4, a5, 21f
+20: l32i.n  a6, a2, 0
+    s32i.n  a6, a4, 0
+    addi    a2, a2, 4
+    addi    a4, a4, 4
+    bltu    a4, a5, 20b
+21:
+    movi    a3, 0
+    movi    a4, _dram0_bss_start
+    movi    a5, _dram0_bss_end
+    bgeu    a4, a5, 23f
+22: s32i.n  a3, a4, 0
+    addi    a4, a4, 4
+    bltu    a4, a5, 22b
+23:
+    STAGE   0x202
+
 
     /* Window registers (matching production firmware) */
     movi    a0, 0
@@ -190,7 +286,10 @@ _dsp_start:
     wsr.ps  a2
     rsync
 
-    call8   main
+    STAGE   0x204
+    /* callx8: works wherever main is linked */
+    movi    a8, main
+    callx8  a8
 
     /* main returned: write 0xDEAD0000 to 0x60700018 and spin */
     movi    a2, C62_STATUS_HI

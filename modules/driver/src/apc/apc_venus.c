@@ -864,8 +864,13 @@ int32_t apc_dual_channel_setup (APC_DCH     dch,
     cfg_reg.bit.DCH_STEREO_MODE = pdci->mix_mode;
 
     if (pdci->mix_mode == APC_DCH_MIXED_MODE) {
-        // try setting DMA burst size to FIFO depth of APC channel
-        entries = fifo_depth; // 1; // 4; // 8; //
+        // c62 port: half the FIFO depth, not all of it. With burst = threshold =
+        // FIFO depth the DMA is only requested when an RX FIFO is completely full
+        // (TX: completely empty), so any DMA latency of one sample period overran
+        // (underran) the FIFO: ~2 faults/s per direction at 48 kHz stereo with
+        // ADC01 and DAC01 running together. Half depth leaves 8 entries of slack
+        // and keeps the burst an even number of L/R samples.
+        entries = fifo_depth >> 1; // was: fifo_depth
         // For mixed/stereo mode, APC DMA request threshold is the sum of LEFT channel and RIGHT channel.
         // When sample bits is 24 or 32, data of burst size (fifo_depth) are divided equally into two parts,
         // one for LEFT channel and the other for RIGHT channel.
@@ -2169,6 +2174,20 @@ int32_t apc_eq_clear(APC_DCH dch, uint8_t wait_done)
         while (tx_ch1_cfg->bit.EQ_CLR_DONE == 0);
     }
     return CSK_DRIVER_OK;
+}
+
+
+/*
+ * c62 port: memory-side address the DMA of a dual channel works on now (DAR
+ * for IN channels, SAR for OUT). Mixed (stereo) channels use one DMA channel.
+ */
+uint32_t apc_dual_channel_dma_addr(APC_DCH dch)
+{
+    if (dch >= APC_DCH_COUNT)
+        return 0;
+    APC_DCH_INFO *pdci = &g_apc_dev.dch_array[dch];
+    return dma_channel_cur_addr(pdci->dma_ch_lr[pdci->mix_target ? 1 : 0],
+                                dch <= APC_DCH_IN_MAX);
 }
 
 

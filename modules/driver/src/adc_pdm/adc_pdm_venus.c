@@ -1696,3 +1696,10 @@ ADC_PDM_Six_Receive(void *adc01_grp, void *adc23_grp, void *dac01_grp, uint32_t 
 }
 
 #endif
+
+/* c62 port: where the capture DMA writes now (progress within a Receive buffer). */
+uint32_t ADC_PDM_DmaAddr(void *adc_pdm_grp)
+{
+    ADC_PDM_GRP *adc = safe_adc_pdm_grp(adc_pdm_grp);
+    return adc ? apc_dual_channel_dma_addr(adc->apc_dch) : 0;
+}

@@ -366,6 +366,9 @@ int32_t apc_read_six_channels (uint32_t* sample_data, uint32_t  sample_cnt);
 uint32_t apc_channel_get_count (APC_CH ch);
 uint32_t apc_dual_channel_get_count (APC_DCH dch);
 
+// c62 port: memory address the dual channel's DMA works on now
+uint32_t apc_dual_channel_dma_addr(APC_DCH dch);
+
 int32_t apc_channel_enable (APC_CH ch); // enable APC channel only
 int32_t apc_channel_disable (APC_CH ch); // disable APC channel only
 int32_t apc_channel_abort (APC_CH ch); // abort APC channel data transfer only

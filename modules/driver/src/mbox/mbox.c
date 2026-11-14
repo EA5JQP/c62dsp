@@ -339,6 +339,15 @@ int32_t MBX_Control(void *mbx_dev, uint32_t control, void *arg)
 	case CSK_MBX_CP_CTRL_GET_RX:
 		*((uint32_t *)arg) = (uint32_t)mbx_res.rx_buf;
 		break;
+	case CSK_MBX_CP_CTRL_WITHDRAW:
+		// c62 port: REG_CP_MAILBOX_IRQ is write-1-to-clear (verified over SWD).
+		// Clearing an unread CP->AP message keeps it from interrupting an AP
+		// that rebooted meanwhile, before its mailbox handler exists.
+		mbx_res.mbx_cb->REG_CP_MAILBOX_IRQ.all = mbx_res.mbx_cb->REG_CP_MAILBOX_IRQ.all & 0x7fff;
+		break;
+	case CSK_MBX_CP_CTRL_GET_TX:
+		*((uint32_t *)arg) = mbx_res.mbx_cb->REG_CP_MAILBOX_IRQ.all & 0x7fff;
+		break;
 	default:
 		return CSK_DRIVER_ERROR_PARAMETER;
 		break;
