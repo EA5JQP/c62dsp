@@ -25,11 +25,8 @@ endif()
 
 set(AUDIO_FW_SRCS main.c af_service.c streams.c audio_pump.c fault.c ${AUDIO_BACKENDS})
 
-# LSF server (inter-core framework, DSP side), compiled unmodified from
-# OpenRTX's vendored copy.
-set(LSF_SERVER_DIR ${SDK_PATH}/OpenRTX/platform/targets/c62/modules/lib/lsf/lsf_server/src
-    CACHE PATH "LSF server sources")
-file(GLOB LSF_SRCS ${LSF_SERVER_DIR}/*.c)
+# LSF server (inter-core framework, DSP side), from OpenRTX's vendored copy.
+include(${SDK_PATH}/cmake/lsf_sources.cmake)
 
 target_sources(${PROJECT_NAME} PRIVATE ${AUDIO_FW_SRCS} ${LSF_SRCS})
 # Our sources only: the vendor LSF code is compiled as it is. Unused-parameter
@@ -44,7 +41,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} $
 # LSF sources: the SDK's XOS headers need xos.h first; lsf_assert.h routes their
 # IC_ASSERT into fault.c.
 set_source_files_properties(${LSF_SRCS} PROPERTIES
-    COMPILE_OPTIONS "-include;xos.h;-include;lsf_assert.h")
+    COMPILE_OPTIONS "-include;xos.h;-include;lsf_assert.h;${LSF_COMPILE_OPTIONS}")
 
 target_link_libraries(${PROJECT_NAME} PRIVATE xos dbg bsp driver opicpy urpc)
 
