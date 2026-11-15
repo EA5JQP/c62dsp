@@ -68,6 +68,12 @@ macro(add_binary_target name)
     add_subdirectory(${SDK_PATH} ${CMAKE_BINARY_DIR}/sdk)
     if(XTENSA_TOOLCHAIN STREQUAL "gcc")
         include(${XTENSA_GCC_SUPPORT}/cmake/xthal.cmake)	# libxthal (xtensa-gcc-venus)
+        # The SDK libraries call the HAL and the C library: declare it, so the
+        # linker sees libxthal/libc after them.
+        cmake_policy(SET CMP0079 NEW)	# allow it from this directory
+        foreach(lib xos dbg bsp driver opicpy urpc)
+            target_link_libraries(${lib} PUBLIC xthal c gcc)
+        endforeach()
     endif()
 
     add_executable(${name})

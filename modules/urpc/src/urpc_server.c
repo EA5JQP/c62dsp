@@ -185,7 +185,10 @@ int8_t urpc_init_server(urpc_server_stub* stub, urpc_cb *ctrl_block)
 {
 //	static StackType_t xStack[URPC_SERVER_STACK_SIZE], xStack_a[URPC_SERVER_STACK_SIZE];
 //	static StaticTask_t xTaskBuffer, xTaskBuffer_a;
-	static uint8_t xStack[URPC_SERVER_STACK_SIZE], xStack_a[URPC_SERVER_STACK_SIZE];
+	// c62 port: thread stacks 16-byte aligned (xt-clang aligned these arrays
+	// by itself, GCC only to their element size).
+	static uint8_t xStack[URPC_SERVER_STACK_SIZE] __attribute__((aligned(16))),
+		xStack_a[URPC_SERVER_STACK_SIZE] __attribute__((aligned(16)));
 	static XosThread xTaskBuffer, xTaskBuffer_a;
 	server_state = URPC_STATE_RESET;
 	if(urpc_init(ctrl_block)) {
