@@ -6,8 +6,8 @@ closed `dsp_firmware.bin`. OpenRTX on the Cortex-M33 ("AP") keeps using its audi
 The DSP owns the audio codec: microphone and BK4819 receive audio are captured, and speaker
 and BK4819 transmit audio are played, all as 48 kHz 16-bit stereo, in 10 ms frames.
 
-Status: in daily use on a stock radio (FM RX/TX, M17 TX by ear). On the debug radio, codec
-FIFO glitches are about 1 in 17,000 frames. History and measurements are in `../../STATUS.md`.
+Status: in daily use on a stock radio (FM RX/TX, M17 TX/RX by ear). With the CPU caches
+enabled (2026-11-15) the debug radio shows no codec FIFO glitches and no playback underruns. History and measurements are in `../../STATUS.md`.
 
 ## 1. System view
 

@@ -14,6 +14,20 @@
  */
 
 #include <xtensa/coreasm.h>
+#include <xtensa/cacheattrasm.h>
+
+/*
+ * Cache attributes, one nibble per 512MB region (region 0 = lowest nibble),
+ * as the stock image sets them at boot (its literals are the header words
+ * 0x2222424F / 0xE0000000 / 0x600000E3 in c62_dsp.ld):
+ *   0x00000000  F  invalid (traps NULL-region accesses)
+ *   0x20000000  4  write-back: AP SRAM, incl. the shared bank at 0x200C0000
+ *   0x40000000  2  bypass: peripherals, local RAMs (0x5FDE0000..0x5FFFFFFF)
+ *   0x60000000  4  write-back: PSRAM (code, data, heap, stacks)
+ *   others      2  bypass
+ * The core comes out of reset with every region in bypass, i.e. uncached.
+ */
+#define C62_CACHEATTR   0x2222424F
 
 /* Shared-PSRAM status words read by the ARM side (see include/c62_diag.h) */
 #define C62_STATUS_HI   0x607   /* 0x607 << 20 = 0x60700000 */
@@ -145,6 +159,13 @@ _dsp_start:
     addi    a3, a3, 0x40
     movi    a4, 0x1000
     blt     a3, a4, 4b
+
+    /* --- Cache attributes: enable the caches for SRAM and PSRAM ---
+     * Must follow the invalidation above. cacheattr_set (toolchain macro)
+     * handles changing the attributes of the region it runs from.
+     * Clobbers a3-a8. */
+    movi    a2, C62_CACHEATTR
+    cacheattr_set
 
     /* --- Copy vector table from PSRAM to IRAM ---
      * Vectors reach their handlers via literals placed in the 4-byte slot
