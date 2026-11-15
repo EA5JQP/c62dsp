@@ -17,7 +17,38 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: review and restructuring of `apps/audio_fw` (2026-11-15)
+## 0. Latest: caches enabled, NPU benchmark for FARGAN (2026-11-15)
+
+**The CP ran without caches until now.** This core has no CACHEATTR register; its cache
+attributes are TLB entries (`XCHAL_HAVE_MIMIC_CACHEATTR`), all "bypass" out of reset. The stock
+image sets `0x2222424F` at boot (the header words `0x2222424F/0xE0000000/0x600000E3` we copied are
+the literals of that code); our `entry.S` didn't, so all code and data in PSRAM and shared SRAM
+were uncached. `entry.S` now applies it with the toolchain's `cacheattr_set`. Effect: HiFi4 code
+25-30x faster; `audio_fw` on the SWD radio has 0 underruns and 0 codec FIFO faults (before: ~1
+underrun/min, ~1 FIFO fault per 17k frames); audio checked by ear on stock radio #1 (FM, M17).
+
+**FARGAN feasibility** (`apps/npu_bench`, the 13 matrix-vector products of one FARGAN subframe,
+~746k MACs; budget 750,000 cycles per 2.5 ms subframe):
+
+| | cycles / subframe | share |
+|---|---|---|
+| NPU (`luna_mat_mul_q7_int32`), weights in Data RAM 1 | 89,330 (~100k with layers split to 64 KB) | 12-13% |
+| HiFi4 intrinsics kernel (2.2 MAC/cycle), weights in Data RAM 1 | 339,738 | 45% |
+| HiFi4, weights in PSRAM (~125 MB/s) | 1,784,523 | over budget |
+
+NPU: 8-10 MAC/cycle on large layers, ~530 cycles fixed per call, exact against the CPU. Limits:
+at most 64 KB of matrix per call (silently wrong above; row splitting works), operands must be
+in Data RAM 1 (PSRAM reads give garbage), int4 weights (`q7q3`, low nibble first) only in the
+transposed layout (about 32k weights per call), no faster than int8. Memory is the constraint:
+FARGAN's int8 weights (~746 KB) exceed the 640 KB of Data RAM 1 left to the application, so
+int4 for the GRUs or the smaller model is needed.
+
+Radios: #1 = our experiments (open `audio_fw`), #2 = official releases only (upstream OpenRTX
+`bc77d23d` + the pinned ListenAI DSP image, `dist/c62-openrtx-official/`; its stock backup in
+`dist/c62-openrtx-dsp/backup_20261115_173722/`, two reads identical except the calibration
+journal, which the stock firmware compacted between them).
+
+## 0'. Review and restructuring of `apps/audio_fw` (2026-11-15)
 
 The firmware was reorganized for readers outside the project; `apps/audio_fw/README.md` now
 documents architecture, threads, timing, memory and power. Functional changes:

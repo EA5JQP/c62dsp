@@ -1,7 +1,7 @@
 # C62: OpenRTX + open DSP firmware (milestone 2e test set)
 
 Built 2026-11-14; DSP images rebuilt 2026-11-15 (refactored `audio_fw`: jitter buffer, DAC
-standby, idle pump, fault reporting). For a **stock C62** (speaker, keys, battery): back up, flash, run the 2e tests,
+standby, idle pump, fault reporting; CPU caches enabled, checked by ear on radio #1). For a **stock C62** (speaker, keys, battery): back up, flash, run the 2e tests,
 restore if needed.
 
 | File | Goes to | What |
