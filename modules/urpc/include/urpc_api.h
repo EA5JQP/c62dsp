@@ -92,10 +92,13 @@ typedef struct urpc_rpc {
     uint8_t payload[10];
 } urpc_rpc;
 
+// c62 port: the mailbox driver reads and writes frames as 32-bit words.
+// Only bytes inside, so align explicitly (xt-clang happened to, GCC doesn't);
+// the size (16) and the layout are unchanged.
 typedef struct urpc_frame {
     urpc_frame_header header;
     urpc_rpc rpc;
-} urpc_frame;
+} __attribute__((aligned(4))) urpc_frame;
 
 typedef void (*urpc_handler)(urpc_frame* frame);
 
