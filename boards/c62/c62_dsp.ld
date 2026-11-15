@@ -171,7 +171,7 @@ SECTIONS
   .dram0.bss (NOLOAD) : ALIGN(16)
   {
     _dram0_bss_start = .;
-    *(.dram0.bss .dram1.bss)
+    *(.dram0.bss .dram1.bss .dram0.zi)    /* .dram0.zi: GCC builds, see venus_cp.h */
     . = ALIGN(4);
     _dram0_bss_end = .;
   } > dram0_seg

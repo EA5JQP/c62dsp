@@ -20,12 +20,36 @@ endif()
 
 set(_xt_tools $ENV{XT_DEVTOOLS}/RI-2021.7-linux/XtensaTools)
 
+# Compiler: Cadence's xt-clang (default) or a GNU toolchain built for the
+# venus_hifi4 core from its configuration overlay (xtensa-venus-elf-gcc).
+# GCC cannot use the HiFi4 intrinsics (<xtensa/tie/xt_hifi*.h>); the rest of
+# the SDK builds with either.
+set(XTENSA_TOOLCHAIN xcc CACHE STRING "xcc (Cadence xt-clang) or gcc (xtensa-venus-elf)")
+set_property(CACHE XTENSA_TOOLCHAIN PROPERTY STRINGS xcc gcc)
+# GCC only: the toolchain, and the support directory holding the Cadence
+# runtime headers (MIT), the HAL sources (MIT), the overlay's core config and
+# the GCC replacements for the TIE intrinsic headers.
+set(XTENSA_GCC_ROOT $ENV{HOME}/Repos/xtensa-gcc-venus/x-tools/xtensa-venus-elf
+    CACHE PATH "GNU toolchain root (bin/xtensa-venus-elf-gcc)")
+set(XTENSA_GCC_SUPPORT $ENV{HOME}/Repos/xtensa-gcc-venus
+    CACHE PATH "compat/, cadence/ (headers, hal-src) for the GNU toolchain")
+
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR xtensa)
-set(CMAKE_C_COMPILER   ${_xt_tools}/bin/xt-clang)
-set(CMAKE_CXX_COMPILER ${_xt_tools}/bin/xt-clang++)
-set(CMAKE_ASM_COMPILER ${_xt_tools}/bin/xt-clang)
-set(CMAKE_OBJCOPY      ${_xt_tools}/bin/xt-objcopy CACHE FILEPATH "")
+if(XTENSA_TOOLCHAIN STREQUAL "gcc")
+    set(CMAKE_C_COMPILER   ${XTENSA_GCC_ROOT}/bin/xtensa-venus-elf-gcc)
+    # The toolchain is C only; project() still wants a C++ compiler, which
+    # nothing here uses, so skip its checks.
+    set(CMAKE_CXX_COMPILER ${XTENSA_GCC_ROOT}/bin/xtensa-venus-elf-gcc)
+    set(CMAKE_CXX_COMPILER_FORCED TRUE)
+    set(CMAKE_ASM_COMPILER ${XTENSA_GCC_ROOT}/bin/xtensa-venus-elf-gcc)
+    set(CMAKE_OBJCOPY      ${XTENSA_GCC_ROOT}/bin/xtensa-venus-elf-objcopy CACHE FILEPATH "")
+else()
+    set(CMAKE_C_COMPILER   ${_xt_tools}/bin/xt-clang)
+    set(CMAKE_CXX_COMPILER ${_xt_tools}/bin/xt-clang++)
+    set(CMAKE_ASM_COMPILER ${_xt_tools}/bin/xt-clang)
+    set(CMAKE_OBJCOPY      ${_xt_tools}/bin/xt-objcopy CACHE FILEPATH "")
+endif()
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -42,6 +66,9 @@ macro(add_binary_target name)
     endif()
 
     add_subdirectory(${SDK_PATH} ${CMAKE_BINARY_DIR}/sdk)
+    if(XTENSA_TOOLCHAIN STREQUAL "gcc")
+        include(${XTENSA_GCC_SUPPORT}/cmake/xthal.cmake)	# libxthal (xtensa-gcc-venus)
+    endif()
 
     add_executable(${name})
     set_target_properties(${name} PROPERTIES SUFFIX ".elf")
