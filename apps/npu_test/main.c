@@ -13,7 +13,8 @@
  *          0x900D00MM  finished, all three tests passed (MM = pass mask = 07)
  *          0xBAD000MM  finished, MM = pass mask (bit0 add, bit1 dot, bit2 mm)
  *   DIAG1  NPU ID/version register 0x4A1000A0 (read after luna_init)
- * Full results: struct npu_report at 0x60700040 (J-Link: AP 0x30700040).
+ * Full results: struct npu_report at 0x60700040, mirrored at AP 0x280BF040
+ * (J-Link: mem32 0x280BF040, 10).
  *
  * If DIAG0 sticks at 0x9900000N, the NPU never finished stage N.
  */
@@ -76,11 +77,12 @@ static inline uint32_t ccount(void)
 	return c;
 }
 
+/* Write the report back from the cache and mirror it into Data RAM 1
+ * (c62_diag.h: AP 0x280BF040..), which, unlike PSRAM, is readable over SWD. */
 static void report_flush(volatile struct npu_report *r)
 {
 	for (uint32_t a = REPORT_ADDR; a < REPORT_ADDR + sizeof(*r); a += 4)
-		__asm__ volatile("dhwb %0, 0" ::"r"(a) : "memory");
-	__asm__ volatile("dsync" ::: "memory");
+		c62_diag_write(a, *(volatile uint32_t *)a);
 }
 
 static int8_t sat8(int32_t v)

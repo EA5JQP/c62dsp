@@ -14,10 +14,12 @@
  * Every word is also mirrored into HiFi4 Data RAM 1 (CP 0x5FEBF000 = AP
  * 0x280BF000), at base + (offset from 0x60700000), e.g. DIAG0 at AP 0x280BF00C.
  * Unlike PSRAM, the ARM debug port (J-Link) can read it (PSRAM reads over SWD
- * return noise), so tools/jlink_diag.sh uses it. It sits in the NPU working
- * memory range, below .sharedmem (0x5FEA0000+), so npu_test must not use it.
+ * return noise), so tools/jlink_diag.sh uses it. It is the last 4KB of the
+ * .sharedmem segment (0x5FEA0000-0x5FEC0000); c62_dsp.ld checks that
+ * .sharedmem stays below it.
  *
- * 0x60700014 is NOT visible to the ARM side (see docs/mailbox-ipc-issues.md).
+ * 0x60700014 is NOT visible to the ARM side (see
+ * docs/history/milestone1-mailbox-ipc-issues.md).
  * Every write must be followed by dhwb + dsync so it leaves the CP D-cache.
  */
 #ifndef C62_DIAG_H
