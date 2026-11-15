@@ -13,15 +13,19 @@ No tests or linters. The toolchains live in Docker containers that bind-mount th
 ```bash
 git submodule update --init
 sudo ./create_containers.sh                 # hifi4-dev (image $HIFI4_IMAGE) + csk6 (listenai/csk6)
-./build_c62.sh                              # apps/hello_world -> build/hello_world/venus_cp.{elf,bin,map} -> dsp_firmware.bin, then ARM build
+./build_c62.sh                              # apps/audio_fw -> build/audio_fw/venus_cp.{elf,bin,map} -> dsp_firmware.bin, then ARM build
 APP=foo DSP_ONLY=1 ./build_c62.sh           # build only apps/foo
-CMAKE_ARGS="-DDSP_UART_LOG=ON" ./build_c62.sh
+CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON" ./build_c62.sh   # audio_fw without codec access
 ./flash_c62.sh                              # interactive: ARM @0x0, DSP @0x100000 (cskburn), then picocom; PORT/BAUD override
 ```
 
 - The ARM image must be rebuilt after every DSP change, because it embeds `OpenRTX/dsp_firmware.bin`. `build_c62.sh` deletes `build/<app>` on every run, copies the `.bin` to `./dsp_firmware.bin` and then to `OpenRTX/dsp_firmware.bin`.
 - Flashing needs BOOT mode. Afterwards **power-cycle in NORMAL mode**, otherwise nothing runs.
-- CMake options: `CSK6_CHIP` = `CSK6001` (default, production silicon) or `CSK6001_MPW` (engineering sample; compiles out the AP2CP sub-IRQ support), defined in `cmake/sdk.cmake`. `DSP_UART_LOG` (CP prints on UART2 TX @ PB8; check the pin is free first). It is defined in the **app's** `CMakeLists.txt`, not in the SDK, so a new app only has it if the `option()` block is copied over.
+- CMake options: `CSK6_CHIP` = `CSK6001` (default, production silicon) or `CSK6001_MPW` (engineering sample; compiles out the AP2CP sub-IRQ support), defined in `cmake/sdk.cmake`. `DSP_UART_LOG` (CP prints on UART2 TX @ PB8; check the pin is free first; UART2 is also the OpenRTX console). It is defined in the **app's** `CMakeLists.txt` (hello_world, lsf_test), not in the SDK; `apps/audio_fw` has no console at all and uses the diag words instead (its options: `AUDIO_FW_TEST_TONE`, `AUDIO_FW_TRACE`, `AUDIO_FW_DEFINES`, see `apps/audio_fw/README.md`).
+
+## The audio firmware
+
+`apps/audio_fw` is the DSP firmware OpenRTX's c62 audio driver runs on (replacing ListenAI's closed image): LSF bring-up, the binder audio services, ADC01 capture and DAC01 playback over ICStreams. Architecture, threads, timing, memory placement and test hooks: `apps/audio_fw/README.md`; project history and measurements: `STATUS.md`. Stock radios are flashed with `dist/c62-openrtx-dsp/` (full flash backup first).
 
 ## Build system
 
@@ -33,7 +37,7 @@ The vendor `arch/min-rt` image (reset vector at `0x60000000`, VECBASE `0x6000040
 
 - `c62_dsp.ld`: a 0x48-byte header at `0x60000000` (values copied from the production DSP image; word 2 = VECBASE, entry `_dsp_start`), then `.entry_code`. Vectors are linked at `0x60008700` using the vendor per-vector offsets, with a 4-byte literal slot before each vector (XOS vectors are built with `-mlongcalls`). Code, data, bss, heap 64K and stack 32K are in PSRAM; `.data` is not copied, because the image is loaded in place. SDK fast code (`.iram0.text`) is folded into PSRAM too. SDK fast data (`.dram0.*`: driver state, DMA bookkeeping, the 8KB XOS interrupt stack) lives in HiFi4 Data RAM 0 at `0x5FDE0000`, copied/zeroed by `entry.S`, as in the stock image: from PSRAM the codec DMA interrupt path was too slow for the 16-entry codec FIFOs (~1.5% of 10 ms frames glitched). Moving code into IRAM did not work (code linked at `0x5FF01C28` never ran; the stock image uses only ~2.5KB of IRAM).
 - `entry.S`: `_bootstrap_entry` writes boot status/magic, sets VECBASE from the header and jumps to `_dsp_start`. `_dsp_start` invalidates caches, copies the vectors to IRAM `0x5FF00000`, switches VECBASE, zeroes BSS, copies/zeroes `.sharedmem` and Data RAM 0 (`.dram0.*`), sets WindowStart/Base, ATOMCTL, MEMCTL and PS (WOE=1), then `callx8 main`. Boot stage markers `0x201`/`0x202`/`0x204` go to the diag mirror at AP `0x280BF040`. The standard crt1 `_start` is linked (via `-mlsp=min-rt` specs) but never runs, so there are no C++ constructors and no libc init.
-- `main()` must follow the vendor sequence: `xos_set_clock_freq(CRM_GetCpFreq())`, create threads, `xos_start_system_timer(0, freq/100)`, `xos_start(0)`. Without the system timer, `xos_thread_sleep*` and XOS timers never fire (that was the root of several problems in `docs/mailbox-ipc-issues.md`).
+- `main()` must follow the vendor sequence: `xos_set_clock_freq(CRM_GetCpFreq())`, create threads, `xos_start_system_timer(0, freq/100)`, `xos_start(0)`. Without the system timer, `xos_thread_sleep*` and XOS timers never fire (that was the root of several problems in `docs/history/milestone1-mailbox-ipc-issues.md`).
 - Windowed ABI everywhere. Never `call0` into C.
 
 ## NPU (LUNA)
@@ -50,7 +54,7 @@ See `docs/jlink.md`. A `jlink` MCP server is configured in `.mcp.json` (device `
 
 ## Known issues and pitfalls
 
-- `docs/mailbox-ipc-issues.md`: obsolete for the LSF connect. On this base `apps/lsf_test` runs `lsf_init()` + `lsf_connect()` and the OpenRTX ARM side prints `DSP synced` (see `SETUP.md` section 8). The old failures were not mailbox problems. Two traps for any new c62 DSP app: (1) `entry.S` must zero the 16 bytes below `__stack`, otherwise the first register-window overflow (3rd nested `call8`) faults inside `_WindowOverflow8` and the CP hangs; (2) never call `CLOG*` without `logInit()`, build with `-DCLOG_LEVEL=0` instead. LSF (`lsf_*`) is not part of this SDK; `apps/lsf_test` compiles OpenRTX's vendored `lsf_server`. Only URPC is in `modules/urpc`.
+- `docs/history/milestone1-mailbox-ipc-issues.md`: obsolete, kept for history. On this base `apps/lsf_test` runs `lsf_init()` + `lsf_connect()` and the OpenRTX ARM side prints `DSP synced` (see `SETUP.md` section 8). The old failures were not mailbox problems. Two traps for any new c62 DSP app: (1) `entry.S` must zero the 16 bytes below `__stack`, otherwise the first register-window overflow (3rd nested `call8`) faults inside `_WindowOverflow8` and the CP hangs; (2) never call `CLOG*` without `logInit()`, build with `-DCLOG_LEVEL=0` instead. LSF (`lsf_*`) is not part of this SDK; `apps/lsf_test` compiles OpenRTX's vendored `lsf_server`. Only URPC is in `modules/urpc`.
 - `docs/helloworld-status.md`: history of the previous project (VECBASE bootstrap order, UART pinctrl on the ARM side, `-O2`/`-Os` dead-code elimination of benchmark loops: use `volatile` results and runtime seeds such as `xos_get_ccount()`).
 - The SDK libraries log too (`ADC_PDM_Initialize` etc.): an app without `logInit()` must build them with `CLOG_LEVEL=0` as well (see `apps/audio_fw/CMakeLists.txt`, `foreach(lib xos dbg bsp driver opicpy urpc)`), or the first driver log line blocks the calling thread.
 - An ARM reboot while the DSP streams leaves one unread CP->AP mailbox message (`REG_CP_MAILBOX_IRQ`, `0x46100028`, write-1-to-clear); OpenRTX enables its mailbox interrupt before it has a handler and hangs in `Default_Handler` until a power cycle. `modules/urpc/src/urpc_mbox_server.c` withdraws an unread message after 20 ms, and `tools/flash_dsp_jlink.sh` clears it before rebooting.

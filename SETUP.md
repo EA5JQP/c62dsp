@@ -143,8 +143,10 @@ GPIO, so the debug port survives. Build: `west build -b c62 -d build . -- -DC62_
 Workflow that works end to end, no BOOT mode, no serial adapter, nothing manual:
 `build (podman) -> tools/flash_dsp_jlink.sh image.bin -> read the diag mirror`.
 
-- **Reboot twice.** The first ARM reboot right after the flash loader does not bring the DSP up
-  (QSPI left in loader state); the script therefore reboots again after 6 s.
+- **Reboot twice.** The first ARM reboot right after the flash loader does not reliably bring the
+  DSP up; the script therefore reboots again after 6 s. Before each reboot it also clears the
+  CP->AP mailbox (`0x46100028`): a streaming DSP leaves one unread message there, which hangs the
+  rebooting OpenRTX in `Default_Handler` until a power cycle (see milestone 2 below).
 - **Clear the mirror before rebooting.** Data RAM survives ARM resets: old values look like fresh
   output. The script zeroes AP `0x280BF000..FF` before the final reboot.
 - **Read the DSP**: `tools/jlink_diag.sh`, or `mem32 0x280BF000,N` (mirror, CP `0x5FEBF000`):
@@ -172,3 +174,23 @@ Workflow that works end to end, no BOOT mode, no serial adapter, nothing manual:
 - CP clock under OpenRTX: 300 MHz (root source 8, N=1, M=1).
 - Next (milestone 2): ServiceManager and AudioFlinger/AudioPolicy services on top of `lsf_server`,
   until `AudioSystem_initialize`, `AudioTrack_ctor` and `AudioRecord_ctor` succeed in OpenRTX.
+
+## 9. Milestone 2: the audio firmware (`apps/audio_fw`)
+
+Done: OpenRTX's audio runs on `apps/audio_fw` (architecture in `apps/audio_fw/README.md`, full
+history and measurements in `STATUS.md`). Working notes for this setup:
+
+- **Build and flash** as in sections 2-3 with `apps/audio_fw` (now the default app of
+  `build_c62.sh` and `build_flash_c62.sh`). Stock radios: `dist/c62-openrtx-dsp/` over the K-plug
+  serial cable, each `cskburn` run in a fresh BOOT mode entry, full 4 MB backup first (~12 min
+  per read at 115200 baud).
+- **Observe**: the audio_fw diag words start at AP `0x280BF0C0` (`apps/audio_fw/diag.h`); read them
+  with `mem32` over SWD while the radio runs. DIAG0 `0x2A000008` = bring-up complete,
+  `0xDEAD000n` = fault (`apps/audio_fw/fault.h`).
+- **Do not write ARM RAM over J-Link**: the probe firmware ignores the M33's D-cache; a write to
+  OpenRTX's `rtxStatus` hung the ARM. Reads of cached ARM RAM are unreliable too. DSP diag words
+  and peripheral registers are fine.
+- **The SWD radio has no speaker or keys.** Its FM squelch (430.000 MHz) opens on noise every few
+  seconds, which starts and stops the RX audio route: enough to exercise capture and playback, not
+  to test standby or audio by ear (use the stock radio for that). The green LED is that squelch.
+- **Test builds** go through `-DAUDIO_FW_DEFINES=...` (`CMAKE_C_FLAGS` is ignored by `sdk.cmake`).

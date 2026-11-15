@@ -1,6 +1,6 @@
 /*
  * Wire contract between the OpenRTX audio client (ListenAI's "af" library,
- * ~/.cache/openrtx-c62-ws/modules/lib/af/) and this DSP firmware.
+ * modules/lib/af/ in OpenRTX's west workspace) and this DSP firmware.
  *
  * Every RPC is an lsf_set() on one property of group 0 with a type_membuf
  * variant holding one of the _ARGS structs below (setParameters and
@@ -66,6 +66,12 @@ struct af_call_hdr {
 
 struct af_status_rets {
 	int status;
+};
+
+/* Replies that hand out a binder: getService, createTrack, openRecord. */
+struct af_binder_rets {
+	int status;
+	uint32_t binder;
 };
 
 /* ---- IServiceManager ----------------------------------------------------- */
@@ -284,5 +290,64 @@ typedef struct audio_track_cblk {
 /* AudioTrackShared.h */
 #define MAX_STARTUP_TIMEOUT_MS 3000
 #define MAX_RUN_TIMEOUT_MS     1000
+
+/* ---- layout checks ----------------------------------------------------------
+ * The ARM compiles the same declarations with its own compiler (32-bit, 4-byte
+ * int/size_t/pointer/float). These pin the sizes and offsets both sides must
+ * agree on, so a change on either side fails the build instead of corrupting
+ * RPC arguments at run time.
+ */
+#define AF_ASSERT_SIZE(type, bytes) \
+	_Static_assert(sizeof(type) == (bytes), #type " size differs from the ARM client")
+
+AF_ASSERT_SIZE(struct af_call_hdr, 8);
+AF_ASSERT_SIZE(struct af_status_rets, 4);
+AF_ASSERT_SIZE(struct af_binder_rets, 8);
+AF_ASSERT_SIZE(struct sm_getService_args, 12);
+AF_ASSERT_SIZE(struct sm_getService_rets, 8);
+AF_ASSERT_SIZE(struct af_createTrack_args, 44);
+AF_ASSERT_SIZE(struct af_createTrack_rets, 8);
+AF_ASSERT_SIZE(struct af_openRecord_args, 36);
+AF_ASSERT_SIZE(struct af_openRecord_rets, 8);
+AF_ASSERT_SIZE(struct af_setMasterVolume_args, 12);
+AF_ASSERT_SIZE(struct af_masterVolume_rets, 8);
+AF_ASSERT_SIZE(struct af_setMasterMute_args, 12);
+AF_ASSERT_SIZE(struct af_masterMute_rets, 8);
+AF_ASSERT_SIZE(struct af_setParameters_args, 16);
+AF_ASSERT_SIZE(struct af_getParameters_args, 16);
+AF_ASSERT_SIZE(struct af_getParameters_rets, 4);
+AF_ASSERT_SIZE(struct aps_getOutput_args, 28);
+AF_ASSERT_SIZE(struct aps_getOutput_rets, 4);
+AF_ASSERT_SIZE(struct aps_getInput_args, 28);
+AF_ASSERT_SIZE(struct aps_getInput_rets, 4);
+AF_ASSERT_SIZE(struct track_mute_args, 12);
+AF_ASSERT_SIZE(struct getCblk_rets, 4);
+
+/* af_binder_rets stands in for all three binder replies. */
+_Static_assert(offsetof(struct af_binder_rets, binder) == offsetof(struct sm_getService_rets, binder) &&
+	       offsetof(struct af_binder_rets, binder) == offsetof(struct af_createTrack_rets, trackBinder) &&
+	       offsetof(struct af_binder_rets, binder) == offsetof(struct af_openRecord_rets, recordBinder),
+	       "binder reply layouts differ");
+
+/* Control block: one 32-byte cache line per field, 14 fields. */
+#define AF_ASSERT_CBLK_FIELD(field, line) \
+	_Static_assert(offsetof(audio_track_cblk_t, field) == (line) * IC_MAX_DCACHE_LINESIZE, \
+		       "audio_track_cblk_t." #field " is not on cache line " #line)
+
+AF_ASSERT_CBLK_FIELD(frameCount, 0);
+AF_ASSERT_CBLK_FIELD(streamID, 1);
+AF_ASSERT_CBLK_FIELD(loopStart, 2);
+AF_ASSERT_CBLK_FIELD(loopEnd, 3);
+AF_ASSERT_CBLK_FIELD(loopCount, 4);
+AF_ASSERT_CBLK_FIELD(volumeLR, 5);
+AF_ASSERT_CBLK_FIELD(sampleRate, 6);
+AF_ASSERT_CBLK_FIELD(frameSize, 7);
+AF_ASSERT_CBLK_FIELD(channels, 8);
+AF_ASSERT_CBLK_FIELD(flowControlFlag, 9);
+AF_ASSERT_CBLK_FIELD(out, 10);
+AF_ASSERT_CBLK_FIELD(forceReady, 11);
+AF_ASSERT_CBLK_FIELD(bufferTimeoutMs, 12);
+AF_ASSERT_CBLK_FIELD(waitTimeMs, 13);
+AF_ASSERT_SIZE(audio_track_cblk_t, 14 * IC_MAX_DCACHE_LINESIZE);
 
 #endif /* AF_PROTO_H */

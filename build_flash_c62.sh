@@ -19,10 +19,10 @@
 #
 # Both images are written by a single cskburn command at address 0x0.
 #
-# Note: the ARM side (OpenRTX branch Retevis-c62) pins ListenAI's LSF audio
-# DSP image, and its audio/LSF services only work with that one. If the DSP
-# image joined here is not it (--arm-dsp), OpenRTX still boots and loads the
-# image, but LSF audio will not come up.
+# Note: the OpenRTX build pins ListenAI's stock DSP image by hash; the ARM image
+# does not embed it, it only sits next to zephyr.bin. The joined image takes the
+# DSP image built here (apps/audio_fw by default, which serves OpenRTX's audio),
+# or the stock one with --arm-dsp.
 #
 # Tunables (environment): APP, CMAKE_ARGS, ARM_SRC, WEST_WS, OUT, DSP_BIN,
 # HIFI4_CONTAINER, HIFI4_IMAGE, ARM_IMAGE, ARM_BUILD_NAME, PORT, BAUD.
@@ -31,7 +31,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-APP="${APP:-hello_world}"
+APP="${APP:-audio_fw}"
 CMAKE_ARGS="${CMAKE_ARGS:-}"
 
 ARM_SRC="${ARM_SRC:-$HOME/Repos/OpenRTX}"
@@ -165,9 +165,9 @@ fi
 PINNED="$ARM_BUILD_HOST/zephyr/dsp_firmware.bin"
 if [ -f "$PINNED" ] && ! cmp -s "$DSP_IMAGE" "$PINNED"; then
     echo
-    echo "warning: joined DSP image is not the one OpenRTX pins for LSF audio"
-    echo "         ($PINNED). The ARM firmware will boot and load it, but"
-    echo "         audio/LSF services will not come up."
+    echo "note: joined DSP image is not ListenAI's stock image ($PINNED)."
+    echo "      OpenRTX audio needs a DSP image that serves its LSF audio services"
+    echo "      (apps/audio_fw does; hello_world, lsf_test and npu_test do not)."
 fi
 
 # -------------------------------------------------------------------- merge --

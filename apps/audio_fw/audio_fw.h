@@ -1,141 +1,135 @@
 /*
- * apps/audio_fw: shared definitions between main.c (boot, LSF bring-up),
- * af_service.c (binder services) and audio_pump.c (stream pacing).
+ * audio_fw: DSP (HiFi4 CP) audio firmware for the CSK6 / Retevis C62, serving
+ * OpenRTX's c62 audio driver. Module map, threads and data flow: README.md.
+ *
+ * This header holds the PCM format, the shared audio state and the interfaces
+ * between the modules:
+ *
+ *   main.c          boot, XOS threads, LSF bring-up sequence
+ *   af_service.c    binder services (ServiceManager, AudioFlinger, Policy,
+ *                   Track, Record) behind five LSF properties
+ *   streams.c       ICStreams 0/1/3 and the frame-level data path
+ *                   (capture_stream_put, playback_render)
+ *   audio_pump.c    10 ms scheduler moving frames between codec and streams
+ *   capture_*.c     capture backend: ADC01 (capture_adc.c) or a test tone
+ *   playback_*.c    playback backend: DAC01 (playback_dac.c) or a null sink
+ *   fault.c         fault reporting (XOS fatal errors, LSF assertions)
  */
 #ifndef AUDIO_FW_H
 #define AUDIO_FW_H
 
-#include "xos.h"
-#include "c62_diag.h"
-#include "ic_stream.h"
-#include "lsf.h"
-
 #include <stdbool.h>
 #include <stdint.h>
 
-/* ---- streams (contract with OpenRTX's StreamManager.c) ------------------- */
+#include "xos.h"
+#include "ic_stream.h"
 
-#define STREAM_OUT0_ID    0	/* playback, DSP = consumer */
-#define STREAM_OUT1_ID    1	/* playback, unused by OpenRTX */
-#define STREAM_IN0_ID     3	/* capture, DSP = producer */
+/* ---- PCM format (fixed by OpenRTX's csk6_codec.c) ------------------------ */
 
-#define PCM_SAMPLE_RATE   48000
-#define PCM_CELL_SIZE     2	/* 16-bit */
-#define PCM_CHANNELS      2
-#define PCM_FRAME_SAMPLES 480	/* 10 ms */
-#define PCM_FRAME_BYTES   (PCM_FRAME_SAMPLES * PCM_CHANNELS * PCM_CELL_SIZE)
-#define PCM_FIFO_FRAMES   4
-#define PCM_FIFO_BYTES    (PCM_FIFO_FRAMES * PCM_FRAME_BYTES)
-#define PCM_FRAME_MS      10
+#define PCM_SAMPLE_RATE    48000
+#define PCM_CHANNELS       2		/* interleaved L, R */
+#define PCM_SAMPLE_BYTES   2		/* int16_t */
+#define PCM_FRAME_MS       10
+#define PCM_FRAME_SAMPLES  (PCM_SAMPLE_RATE / 1000 * PCM_FRAME_MS)	/* per channel: 480 */
+#define PCM_FRAME_VALUES   (PCM_FRAME_SAMPLES * PCM_CHANNELS)		/* int16 values: 960 */
+#define PCM_FRAME_BYTES    (PCM_FRAME_VALUES * PCM_SAMPLE_BYTES)	/* 1920 */
 
-extern ICStream g_stream_out0, g_stream_out1, g_stream_in0;
+/*
+ * Channel assignment, as OpenRTX's codec driver expects it:
+ *   capture  left = microphone,  right = BK4819 RX audio
+ *   playback left = speaker,     right = BK4819 TX audio
+ */
 
-/* AP SYS_RAM bank 4 (0x200C0000): same address on both cores. */
+/* Frames of buffering in each ICStream FIFO (DSP <-> ARM). */
+#define STREAM_FIFO_FRAMES 4
+
+/* Frames per codec DMA ring (one DMA transfer, re-armed once per ring). */
+#define CODEC_RING_FRAMES  4
+
+/* Playback jitter buffer: frames queued from the ARM before the DAC plays
+ * them, after a track start and after every underrun. */
+#define PLAYBACK_PRIME_FRAMES 2
+
+/* The DAC keeps playing silence this long after the last track stopped, then
+ * goes to standby (DMA stopped, codec stays powered, as in the stock image).
+ * Overridable at build time, e.g. to exercise the standby path in tests. */
+#ifndef DAC_STANDBY_MS
+#define DAC_STANDBY_MS     3000
+#endif
+
+/*
+ * AP SYS_RAM bank 4 (0x200C0000, 64 KB): addressable at the same address by
+ * both cores and by the CP's DMA. Holds everything the ARM reads or writes
+ * directly (ICStream FIFOs and shares, control blocks, LSF allocator pools)
+ * and the codec DMA rings. Cached on the CP (write-back): every hand-over to
+ * the ARM or to a DMA engine is preceded by a writeback, every read of data
+ * written by them by an invalidate.
+ */
 #define SHARE_SRAM __attribute__((section(".share_sram.data"), aligned(IC_MAX_DCACHE_LINESIZE)))
 
-/* ---- audio state, written by the service task, read by the pump ---------- */
-
+/* ---- shared audio state -----------------------------------------------------
+ *
+ * Written by the service thread (af_service.c, binder calls from the ARM),
+ * read by the pump thread (audio_pump.c, higher priority). Single-word fields,
+ * so a reader sees either the old or the new value; `volatile` keeps the pump
+ * from caching them across its loop. Requests that must not be lost
+ * (flushes) are sequence counters, not flags.
+ */
 struct af_state {
-	bool output_open;
-	bool input_open;
-	bool track_alive;
-	bool record_alive;
-	volatile bool track_running;
-	volatile bool record_running;
-	volatile bool track_flush;	/* pump drops queued playback frames */
-	bool track_muted;
-	bool master_mute;
-	float master_volume;
-	/* setParameters values */
-	int sampling_rate;
-	int in_channels;
-	int adc_gain_a[2], adc_gain_d[2];	/* [0] left = mic, [1] right = BK4819 RX */
-	int dac_gain_a[2], dac_gain_d[2];	/* [0] left = speaker, [1] right = BK4819 TX */
+	volatile bool record_alive;	/* openRecord .. unref */
+	volatile bool record_running;	/* start .. stop */
+	volatile bool track_alive;	/* createTrack .. unref */
+	volatile bool track_running;	/* start .. stop / pause */
+	volatile bool track_muted;
+	volatile uint32_t track_flush_seq;	/* incremented per flush request */
+
+	volatile bool master_mute;
+	volatile int32_t master_volume_q12;	/* master volume, 4.12 fixed point */
+
+	/* setParameters values, in dB for the gains */
+	volatile int32_t sampling_rate;
+	volatile int32_t in_channels;
+	volatile int32_t adc_gain_a[2], adc_gain_d[2];	/* [0] left, [1] right */
+	volatile int32_t dac_gain_a[2], dac_gain_d[2];
 };
 
 extern struct af_state g_af;
 
-int af_service_init(void);	/* export + register the five properties */
-int af_service_task(void *arg, int32_t wake);
-int audio_pump_task(void *arg, int32_t wake);
+/* ---- af_service.c ------------------------------------------------------------ */
 
-/* ---- diagnostics ----------------------------------------------------------
- * DIAG0/DIAG1 through c62_diag0/1. Extra words in the Data RAM mirror only,
- * AP 0x280BF0C0 + 4*idx (cleared by tools/flash_dsp_jlink.sh).
- */
-enum {
-	DW_RPC_COUNT,		/* +C0 */
-	DW_RPC_BINDER,		/* +C4 last target binder */
-	DW_RPC_FUNC,		/* +C8 last funcID */
-	DW_RPC_RESULT,		/* +CC last status (or handle) returned */
-	DW_CAP_FRAMES,		/* +D0 capture frames produced */
-	DW_CAP_DROPS,		/* +D4 capture ticks with the FIFO full */
-	DW_PLAY_FRAMES,		/* +D8 playback frames consumed */
-	DW_PLAY_UNDERRUNS,	/* +DC playback ticks with the FIFO empty while running */
-	DW_STATE,		/* +E0 bit0 record running, bit1 track running, bit2 record alive, bit3 track alive */
-	DW_RATE,		/* +E4 samplingRate */
-	DW_CHANNELS,		/* +E8 channels */
-	DW_PARAM_COUNT,		/* +EC setParameters calls */
-	DW_ADC_ERR,		/* +F0 ADC setup/start error: stage<<8 | driver code (0 = ok) */
-	DW_ADC_GAINS,		/* +F4 register values: A_L | A_R<<8 | D_L<<16 | D_R<<24 */
-	DW_ADC_BLOCKS,		/* +F8 frames taken since the last record start */
-	DW_ADC_FAULTS,		/* +FC FIFO overruns | recovery errors<<16 | rings<<24 */
-	/* Continues above the first 64 bytes (not cleared by the flash script,
-	 * af_service_init() zeroes them at boot). */
-	DW_DAC_ERR,		/* +100 DAC setup/start error: stage<<8 | driver code (0 = ok) */
-	DW_DAC_GAINS,		/* +104 register values: A_L | A_R<<8 | D_L<<16 | D_R<<24 */
-	DW_DAC_BLOCKS,		/* +108 frames played since the DAC started */
-	DW_DAC_FAULTS,		/* +10C FIFO underflows | recovery errors<<16 | rings<<24 */
-	DW_DAC_VOLUME,		/* +110 effective volume, 4.12 per channel, L<<16 | R */
-	DW_PUMP_STAGE,		/* +114 where the pump is: 1 waiting, 2 capture, 3 capture commit,
-				 *      4 playback, 5 playback commit, 6 timer work */
-	DW_PUMP_LOOPS,		/* +118 pump wake-ups */
-	DW_ADC_ISR,		/* +11C ADC callbacks (ISR) */
-	DW_ADC_EVT,		/* +120 last ADC event_info | last re-arm result << 16 */
-	DW_DAC_ISR,		/* +124 DAC callbacks (ISR) */
-	DW_DAC_EVT,		/* +128 last DAC event_info | last re-send result << 16 */
-	DW_MBX_WITHDRAWN,	/* +12C CP->AP messages withdrawn (AP not reading) | bit31 = AP lost now */
-	DW_COUNT
-};
+int af_service_init(void);			/* export + register the properties */
+int32_t af_service_task(void *arg, int32_t unused);	/* XOS thread entry */
+uint32_t af_track_volume_q12(void);		/* track volume: left << 16 | right */
+void af_track_set_underrun(bool underrun);	/* cblk->flowControlFlag */
 
-/* audio_playback.c (DAC01) */
-int playback_start(void);	/* track START: 0 or error code; the DAC then runs for good */
-int playback_apply_gains(void);	/* no-op until the DAC is set up */
-bool playback_dac_running(void);
+/* ---- streams.c --------------------------------------------------------------- */
 
-void playback_service(void);	/* pump: refill finished DAC blocks */
-void playback_discard_tick(void);	/* pump, 10 ms timer, while the DAC does not run */
+int streams_create(void);			/* before lsf_connect() */
+void streams_wait_connected(void);		/* after the ARM's StreamManager_connect() */
+bool capture_stream_put(const int16_t *frame);	/* false: ARM FIFO full, frame dropped */
+void playback_render(int16_t *frame);		/* next 10 ms of track audio; NULL discards */
 
-/* af_service.c: the track's shared control block */
-uint32_t af_track_volume_lr(void);
-void af_track_set_flow_control(bool underrun);
+/* ---- capture backend (capture_adc.c | capture_tone.c) ------------------------ */
 
-/* audio_capture.c (ADC01) */
-int capture_start(void);	/* record START: 0 or error code */
+int capture_start(void);		/* record START, synchronous: 0 or error code */
 void capture_stop(void);
-int capture_apply_gains(void);	/* no-op until the ADC is set up */
-const int16_t *capture_take(void);	/* pump: next finished 10 ms block or NULL */
+int capture_apply_gains(void);		/* no-op until the capture path is set up */
+const int16_t *capture_take(void);	/* next finished frame, NULL if none */
 
-/* modules/urpc (c62 port): withdrawn-message count, bit 31 = AP currently lost */
-uint32_t urpc_mbox_server_withdrawn(void);
+/* ---- playback backend (playback_dac.c | playback_null.c) --------------------- */
 
-/* audio_pump.c: wake the pump (ISR-safe) */
-void pump_wake(void);
+void playback_tick(void);		/* pump, every 10 ms while active */
+bool playback_active(void);		/* still needs pump ticks */
+int playback_apply_gains(void);		/* no-op until the playback path is set up */
 
-static inline void
-diag_word(unsigned idx, uint32_t val)
-{
-	uint32_t a = C62_DIAG_MIRROR_BASE + 0xC0u + 4u * idx;
+/* ---- audio_pump.c ------------------------------------------------------------ */
 
-	*(volatile uint32_t *)a = val;
-	__asm__ volatile("dhwb %0, 0\n\tdsync" ::"r"(a) : "memory");
-}
+void pump_init(void);			/* before any thread runs */
+int32_t audio_pump_task(void *arg, int32_t unused);	/* XOS thread entry */
+void pump_kick(void);			/* (re)start the 10 ms tick; any thread */
 
-static inline void
-diag_state(void)
-{
-	diag_word(DW_STATE, (g_af.record_running ? 1u : 0u) | (g_af.track_running ? 2u : 0u) |
-			    (g_af.record_alive ? 4u : 0u) | (g_af.track_alive ? 8u : 0u));
-}
+/* ---- modules/urpc (c62 port) ------------------------------------------------- */
+
+uint32_t urpc_mbox_server_withdrawn(void);	/* withdrawn messages | bit 31: AP lost */
 
 #endif /* AUDIO_FW_H */

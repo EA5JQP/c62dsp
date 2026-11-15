@@ -4,7 +4,7 @@
 # No BOOT mode needed: the core is caught at the ROM reset vector (DEMCR.VC_CORERESET +
 # AIRCR.SYSRESETREQ), before OpenRTX starts, so the flash loader has a clean core. SWD must
 # be reachable: BOOT mode, or an OpenRTX built with C62_ENABLE_SWD.
-# At the end the DSP diag mirror (AP 0x280BF000..FF) is cleared, because Data RAM survives ARM
+# At the end the DSP diag mirror (AP 0x280BF000..0x280BF140, boot and audio_fw words) is cleared, because Data RAM survives ARM
 # resets and stale words would look like fresh output; then the ARM is rebooted, so OpenRTX
 # reloads the DSP from flash.
 #
@@ -61,7 +61,7 @@ sleep 6
 cat > "$TMP/reboot.jlink" <<EOS
 exec DisableAutoUpdateFW
 connect
-$(for o in $(seq 0 4 252); do printf 'w4 0x%X 0\n' $((0x280BF000 + o)); done)
+$(for o in $(seq 0 4 320); do printf 'w4 0x%X 0\n' $((0x280BF000 + o)); done)
 w4 0x46100028 0x00007FFF
 w4 0xE000EDFC 0x00000000
 w4 0xE000ED0C 0x05FA0004

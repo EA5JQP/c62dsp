@@ -5,30 +5,28 @@ on the c62 board. It is ListenAI's `hifi4-base` SDK (XOS, BSP, drivers, URPC,
 logging) plus a board port that produces an image the c62 ARM firmware
 (OpenRTX, submodule) can load and boot.
 
+Its main application is **`apps/audio_fw`**, an open replacement for ListenAI's
+closed DSP audio firmware that OpenRTX's c62 audio driver runs on unmodified
+(see `apps/audio_fw/README.md`; project status in `STATUS.md`).
+
 ## Quick start
 
 ```bash
 git submodule update --init      # OpenRTX (ARM firmware, branch c62_dsp)
 sudo ./create_containers.sh      # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa)
-./build_c62.sh                   # DSP app (apps/hello_world) + ARM firmware
+./build_c62.sh                   # DSP app (apps/audio_fw) + ARM firmware
 ./flash_c62.sh                   # flash both over serial, then picocom
 ./build_flash_c62.sh [--flash]   # DSP + ARM (podman, ~/Repos/OpenRTX) joined
                                  # into one image; --flash burns it in one run
 ```
 
-After flashing, **power-cycle the device in NORMAL mode**. Expected UART output
-(printed by the ARM side from shared PSRAM):
+After flashing, **power-cycle the device in NORMAL mode**. With `audio_fw`, the
+OpenRTX console (UART2) shows `DSP ready` and `All services initialized`; the
+DSP's own state is read over SWD (`tools/jlink_diag.sh`, `apps/audio_fw/diag.h`).
+For a stock radio, use `dist/c62-openrtx-dsp/` (backup, flash, restore).
 
-```
-[DSP] prime=0xcafe0001  mac=0xbeef0004
-[DSP] prime=0xcafe0002  mac=0xbeef0008
-```
-
-DIAG0 (`0xCAFE_nnnn`) advances by 1 per second and DIAG1 (`0xBEEF_nnnn`) by 4 per
-second (the ARM firmware still labels them `prime`/`mac` from the earlier demo).
-
-Build options: `APP=<dir under apps/>`, `DSP_ONLY=1`,
-`CMAKE_ARGS="-DDSP_UART_LOG=ON -DCSK6_CHIP=CSK6001_MPW"`.
+Build options: `APP=<dir under apps/>` (e.g. `hello_world`, `lsf_test`,
+`npu_test`), `DSP_ONLY=1`, `CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON -DCSK6_CHIP=CSK6001_MPW"`.
 
 ## Layout
 
