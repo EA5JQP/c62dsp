@@ -1,42 +1,70 @@
+# audio_fw: DSP audio firmware for OpenRTX on the CSK6 / Retevis C62.
+# See README.md in this directory.
+#
+# Options:
+#   AUDIO_FW_TEST_TONE  test-tone capture and null playback, no codec access
+#   AUDIO_FW_TRACE      per-interrupt trace words in the diag area
+#   AUDIO_FW_DEFINES    extra definitions for test builds
 cmake_minimum_required(VERSION 3.10)
 include(${SDK_PATH}/cmake/sdk.cmake)
 
 project(venus_cp)
 add_binary_target(${PROJECT_NAME})
 
-# LSF server (inter-core framework, DSP side) from OpenRTX's vendored copy.
+option(AUDIO_FW_TEST_TONE "Test-tone capture and null playback (no codec access)" OFF)
+option(AUDIO_FW_TRACE "Per-interrupt trace words in the diag area" OFF)
+# Test builds only, e.g. -DAUDIO_FW_DEFINES="DAC_STANDBY_STRESS_FRAMES=50"
+# (CMAKE_C_FLAGS does not work: sdk.cmake sets the compiler flags itself).
+set(AUDIO_FW_DEFINES "" CACHE STRING "Extra compile definitions (tests)")
+
+if(AUDIO_FW_TEST_TONE)
+    set(AUDIO_BACKENDS capture_tone.c playback_null.c)
+else()
+    set(AUDIO_BACKENDS capture_adc.c playback_dac.c)
+endif()
+
+set(AUDIO_FW_SRCS main.c af_service.c streams.c audio_pump.c fault.c ${AUDIO_BACKENDS})
+
+# LSF server (inter-core framework, DSP side), compiled unmodified from
+# OpenRTX's vendored copy.
 set(LSF_SERVER_DIR ${SDK_PATH}/OpenRTX/platform/targets/c62/modules/lib/lsf/lsf_server/src
     CACHE PATH "LSF server sources")
 file(GLOB LSF_SRCS ${LSF_SERVER_DIR}/*.c)
 
-target_sources(${PROJECT_NAME} PRIVATE main.c af_service.c audio_pump.c audio_capture.c audio_playback.c ${LSF_SRCS})
-# <xtensa/xos.h> must be the SDK's XOS, not the toolchain's
+target_sources(${PROJECT_NAME} PRIVATE ${AUDIO_FW_SRCS} ${LSF_SRCS})
+# Our sources only: the vendor LSF code is compiled as it is. Unused-parameter
+# warnings come from inline functions in the SDK headers (venus_cp.h).
+set_source_files_properties(${AUDIO_FW_SRCS} PROPERTIES
+    COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
+
+# <xtensa/xos.h> must resolve to the SDK's XOS, not the toolchain's.
 target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat)
-target_include_directories(${PROJECT_NAME} PRIVATE ${LSF_SERVER_DIR})
-# The SDK XOS headers are order-sensitive: xos.h first
-set_source_files_properties(${LSF_SRCS} PROPERTIES COMPILE_OPTIONS "-include;xos.h")
+target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LSF_SERVER_DIR})
+
+# LSF sources: the SDK's XOS headers need xos.h first; lsf_assert.h routes their
+# IC_ASSERT into fault.c.
+set_source_files_properties(${LSF_SRCS} PROPERTIES
+    COMPILE_OPTIONS "-include;xos.h;-include;lsf_assert.h")
 
 target_link_libraries(${PROJECT_NAME} PRIVATE xos dbg bsp driver opicpy urpc)
 
-option(DSP_UART_LOG "Enable CP UART logging (UART2 TX @ PB8)" OFF)
-if(DSP_UART_LOG)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE DSP_UART_LOG=1)
-else()
-    # CLOG* without logInit() hangs (no output function). The LSF server logs everywhere.
-    target_compile_definitions(${PROJECT_NAME} PRIVATE CLOG_LEVEL=0)
-    # So do the SDK drivers (ADC_PDM_Initialize logs its version): once XOS runs,
-    # logDbg() writes into a ring buffer and event that only logInit() sets up,
-    # and the record START call blocked in there. The SDK libraries are built
-    # per app (sdk.cmake), so silence them here too.
-    foreach(lib xos dbg bsp driver opicpy urpc)
-        target_compile_definitions(${lib} PRIVATE CLOG_LEVEL=0)
-    endforeach()
-endif()
-
-set_link_script(${PROJECT_NAME} ${SDK_PATH}/boards/c62)
-
-# Phase 2b fallback: synthetic 1 kHz capture instead of ADC01 (no codec access).
-option(AUDIO_FW_TEST_TONE "Capture a 1 kHz test tone instead of ADC01" OFF)
 if(AUDIO_FW_TEST_TONE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_TEST_TONE=1)
 endif()
+if(AUDIO_FW_TRACE)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_TRACE=1)
+endif()
+if(AUDIO_FW_DEFINES)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE ${AUDIO_FW_DEFINES})
+endif()
+
+# No console: CLOG* without logInit() blocks the caller (once XOS runs it writes
+# into a ring buffer and event that only logInit() sets up). The LSF server and
+# the SDK libraries log too (ADC_PDM_Initialize, ...); the SDK libraries are
+# built per app (sdk.cmake), so silence them here as well.
+target_compile_definitions(${PROJECT_NAME} PRIVATE CLOG_LEVEL=0)
+foreach(lib xos dbg bsp driver opicpy urpc)
+    target_compile_definitions(${lib} PRIVATE CLOG_LEVEL=0)
+endforeach()
+
+set_link_script(${PROJECT_NAME} ${SDK_PATH}/boards/c62)

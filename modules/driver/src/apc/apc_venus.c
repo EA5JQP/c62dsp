@@ -870,6 +870,9 @@ int32_t apc_dual_channel_setup (APC_DCH     dch,
         // (underran) the FIFO: ~2 faults/s per direction at 48 kHz stereo with
         // ADC01 and DAC01 running together. Half depth leaves 8 entries of slack
         // and keeps the burst an even number of L/R samples.
+        // Re-measured after the driver data moved to Data RAM 0 (fast interrupt
+        // path): full depth 0 ADC / 2 DAC faults in ~20k frames, half depth 1 / 0
+        // in ~45k. No measurable difference any more; half kept as margin.
         entries = fifo_depth >> 1; // was: fifo_depth
         // For mixed/stereo mode, APC DMA request threshold is the sum of LEFT channel and RIGHT channel.
         // When sample bits is 24 or 32, data of burst size (fifo_depth) are divided equally into two parts,

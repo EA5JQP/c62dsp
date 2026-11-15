@@ -1,3 +1,9 @@
+> **Obsolete (kept for history).** These were the bring-up failures of the earlier
+> `helloworld_c62dsp` project. They were not mailbox problems: the causes were the missing XOS
+> system timer, the first register-window overflow in `entry.S`, and `CLOG*` without `logInit()`
+> (see `CLAUDE.md`, "Known issues and pitfalls"). The working LSF bring-up is `apps/lsf_test`,
+> and the full audio firmware is `apps/audio_fw`.
+
 # DSP Inter-Core Communication Problems
 
 ## Overview

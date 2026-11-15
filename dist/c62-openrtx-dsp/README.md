@@ -1,6 +1,7 @@
 # C62: OpenRTX + open DSP firmware (milestone 2e test set)
 
-Built 2026-11-14. For a **stock C62** (speaker, keys, battery): back up, flash, run the 2e tests,
+Built 2026-11-14; DSP images rebuilt 2026-11-15 (refactored `audio_fw`: jitter buffer, DAC
+standby, idle pump, fault reporting). For a **stock C62** (speaker, keys, battery): back up, flash, run the 2e tests,
 restore if needed.
 
 | File | Goes to | What |
@@ -69,11 +70,14 @@ Expected at boot on the console: `DSP synced`, `DSP ready`, `All services initia
 Known so far (from the radio without speaker): ADC/DAC streams run continuously, codec FIFO
 glitches ~1 in 17000 capture frames and 0 in 45000 playback frames over 8 minutes.
 
-Not verified yet, watch for it:
-- **Left/right order** of the codec data. Swap symptoms: prompts/RX audio go to the TX path
-  instead of the speaker, or M17 RX only decodes what the microphone hears.
-- **Levels**: gains are applied as OpenRTX specifies them (mic +6/+10 dB, RX +6/+20 dB,
-  speaker -6/0 dB, TX -18/0 dB, analog/digital).
+Verified on the first stock radio (2026-11-15, previous DSP build): tests 2, 4 and 5 (by ear),
+left/right order and levels.
+
+New in the 2026-11-15 DSP images, worth listening for:
+- **Playback starts ~20 ms later** (2-frame jitter buffer): prompts and RX audio should have no
+  clicks even when the ARM is briefly late.
+- **DAC standby** 3 s after the last sound: the first prompt after a quiet period must still be
+  complete (not clipped at the start).
 
 If something fails: try the tone image. Stable with the tone image but not with `audio_fw` =
 codec problem; both fail = transport problem. Note the test number and, if possible, the console

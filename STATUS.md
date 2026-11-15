@@ -1,6 +1,6 @@
 # Project status
 
-Last update: 2026-11-14. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
+Last update: 2026-11-15. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
 (`dsp_firmware.bin` at flash `0x100000`) with one built from this repo, which OpenRTX's c62 audio
 driver (`csk6_codec.c`) accepts **unmodified**.
 
@@ -11,13 +11,41 @@ driver (`csk6_codec.c`) accepts **unmodified**.
 | 2b. Binder services (ServiceManager, AudioFlinger, Policy, Track, Record) | **done, verified** (`csk6codec_init()` succeeds) |
 | 2c. Capture from ADC01 (mic left, BK4819 RX right) | **done, verified** without a speaker (DMA/stream counters) |
 | 2d. Playback to DAC01 (speaker left, BK4819 TX right) | **done, verified** without a speaker (DMA/stream counters) |
-| 2e. Hardening and integration | **partly**: ARM-reboot hang and codec glitches fixed; first audible tests on a stock radio pass (2026-11-15); rest of the test plan, soak, docs pending |
+| 2e. Hardening and integration | **done** (M17 TX/RX confirmed 2026-11-15): ARM-reboot hang and codec glitches fixed, code reviewed and restructured, jitter buffer, DAC standby, idle pump, fault reporting; first audible tests on a stock radio pass; user accepted the stock-radio testing as successful |
 
-Nothing is committed yet (see "Repository state").
+Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: first stock radio (2026-11-15)
+## 0. Latest: review and restructuring of `apps/audio_fw` (2026-11-15)
+
+The firmware was reorganized for readers outside the project; `apps/audio_fw/README.md` now
+documents architecture, threads, timing, memory and power. Functional changes:
+
+- **Backends behind one interface** (`audio_fw.h`): `capture_adc.c` / `capture_tone.c`,
+  `playback_dac.c` / `playback_null.c`; `streams.c` holds the ICStream side
+  (`capture_stream_put`, `playback_render`). `af_proto.h` has compile-time checks of every wire
+  struct's size and of the control block layout.
+- **Playback jitter buffer** (2 frames) after track start, flush and underrun; underruns and
+  primes are counted separately. Steady state on the SWD radio: ~1 underrun per minute, during
+  squelch churn.
+- **DAC standby** 3 s after the last track stops (`RUNNING → STOPPING → IDLE`, race with a new
+  START handled under masked interrupts). Stress build forcing a standby every 0.5 s: 218
+  standbys in 90 s, no stall, no fault.
+- **Idle pump**: the 10 ms timer stops when nothing runs (CP in `waiti`).
+- **Fault reporting** (`fault.c`): CPU exceptions (XOS's default handler killed threads
+  silently), XOS fatal errors, LSF `IC_ASSERT`s (`lsf_assert.h`) and bring-up failures set DIAG0
+  to `0xDEAD0000 | code` plus code/PC/cause words. Tested on hardware with an injected assertion
+  (line and file reported, audio kept running) and an illegal instruction (cause 0, PC in
+  `bringup_task`, audio kept running).
+- **Diagnostic word map** reorganized (`diag.h`, section 4); `tools/afw_diag.sh` prints it by name.
+- Half-FIFO APC threshold re-measured with the fast interrupt path: full depth 0 ADC / 2 DAC
+  faults in ~20k frames vs. half depth 1 / 0 in ~45k: no measurable difference, half kept.
+- Final image on the SWD radio, 80 s: 0 faults, 0 codec FIFO faults, ~8,000 frames each way.
+- `dist/c62-openrtx-dsp/` DSP images rebuilt from this code and flashed to the stock radio
+  (DSP region only): **M17 TX and RX confirmed working** by the user. Milestone 2 closed.
+
+## 0b. First stock radio (2026-11-15)
 
 - Stock C62, chip ID `300EC702988F32DB`: full 4 MB backup (two identical reads,
   `dist/c62-openrtx-dsp/backup_20261115_300EC702988F32DB/`, copy in `backup/`), then flashed
@@ -62,19 +90,23 @@ order: `lsf_init`/`lsf_connect`, waits on **fence 0** ("DSP ready"), connects **
 (playback, ARM produces) and **3** (capture, ARM consumes), then calls binder services over LSF
 properties to set gains and sample format and to open a 48 kHz stereo record and track.
 
-### 2.1 Structure (`apps/audio_fw/`, ~1900 lines)
+### 2.1 Structure (`apps/audio_fw/`, ~2400 lines)
+
+See `apps/audio_fw/README.md` for the full description.
 
 | File | Role |
 |---|---|
-| `main.c` | Boot, XOS threads, LSF bring-up: fence 0 + streams created before `lsf_connect()`, then `ICFence_syncWithRemote` + `ICFence_notify` ("DSP ready"), stream syncs, then the pump thread |
-| `af_proto.h` | The wire contract, copied from the `af` client sources: property IDs, binder encoding, all function IDs, every `_ARGS`/`_RETS` struct, `audio_track_cblk_t` (one cache line per field) |
+| `main.c` | Boot, XOS threads, LSF bring-up: fence 0 + streams created before `lsf_connect()`, then `ICFence_syncWithRemote` + `ICFence_notify` ("DSP ready"), stream syncs |
+| `af_proto.h` | The wire contract, copied from the `af` client sources, with static size/offset checks |
 | `af_service.c` | The five services as LSF property handlers, run in a task (`LSF_PROPERTY_CONTEXT_TASK` + XOS msgq; `CONTEXT_NONE` does nothing in this LSF version). Replies are allocated from `g_pAllocator`, flushed, and returned as the int `lsf_set()` gives back to the client |
-| `audio_capture.c` | ADC01 → ring of 4×10 ms frames in shared SRAM → ICStream 3 |
-| `audio_playback.c` | ICStream 0 → ring of 4×10 ms frames → DAC01, volume/mute applied per sample |
-| `audio_pump.c` | Highest-priority thread on a 10 ms XOS periodic timer: moves finished capture frames to the ARM, refills played DAC frames; before the DAC runs, discards playback at 10 ms pace |
-| `audio_fw.h` | Shared state (`g_af`), stream/PCM constants, diag word map |
+| `streams.c` | ICStreams 0/1/3; capture frames to the ARM; playback rendering with volume, mute, flush and jitter buffer |
+| `capture_adc.c` / `capture_tone.c` | ADC01 → ring of 4×10 ms frames in shared SRAM, or a test tone |
+| `playback_dac.c` / `playback_null.c` | Ring of 4×10 ms frames → DAC01 with standby state machine, or a null sink |
+| `audio_pump.c` | Highest-priority thread on a 10 ms XOS periodic timer, stopped when idle |
+| `fault.c`, `lsf_assert.h` | Fault capture and reporting |
+| `diag.h` | Diagnostic word map |
 
-Threads (priority): pump 9, ctl 8 (bring-up, then idle), svc 7 (binder calls), heartbeat 6.
+Threads (priority): pump 9, bring-up 8 (exits), service 7 (binder calls), heartbeat 6.
 
 ### 2.2 Services (what the client really sends)
 
@@ -112,7 +144,7 @@ Details that matter:
   `Initialize → PowerControl(FULL) → Control → SetVolume → SetMute(0) → Receive(START_NOW)`
   (`Control` needs the ADC powered).
 - **DAC01**: 48 kHz **OSR 125** (driver table), XTAL clock, stereo source. Same order with `Send`.
-  Starts with the first track and then runs for good (silence when idle).
+  Starts with the first track; goes to standby (DMA stopped, codec powered) 3 s after the last.
 - Gains reach the registers exactly as OpenRTX specifies them (checked: ADC A 9/9, D 0x5F/0x69;
   DAC A 9/3, D 0xE1/0xE1 = mic +6/+10 dB, RX +6/+20 dB, speaker −6/0 dB, TX −18/0 dB).
 - DMA: one transfer per 4-frame ring, re-armed from the completion callback (every 40 ms). The
@@ -171,20 +203,23 @@ Pitfalls noted on the way:
 
 ## 4. Diagnostics
 
-DSP words in the Data RAM 1 mirror, read over SWD at AP `0x280BF000` (`tools/jlink_diag.sh`):
+DSP words in the Data RAM 1 mirror, read over SWD at AP `0x280BF000` (`tools/jlink_diag.sh` for
+the boot words, `tools/afw_diag.sh [-w s] [name...]` for the audio words by name):
 
 | AP address | Meaning |
 |---|---|
 | `+00` | boot status (1 = bootstrap done) |
-| `+0C` DIAG0 | `0xCC00000N` boot, `0x2A0000nn` bring-up stage (`0B` = pump started), `0x2AEE00nn` bring-up failed, `0xDEADxxxx` XOS fatal |
-| `+10` DIAG1 | `0xBEEFnnnn` 4 Hz heartbeat |
+| `+0C` DIAG0 | `0xCC00000N` boot, `0x2A0000nn` bring-up stage (`08` = running), `0xDEAD0000 \| code` fault (`fault.h`) |
+| `+10` DIAG1 | `0xBEEFnnnn` 1 Hz heartbeat |
 | `+40` | `entry.S` stage: `0x201` vectors, `0x202` bss/sharedmem/Data RAM 0, `0x204` before `main` |
-| `+C0..+EC` | RPC count, last binder, funcID, result; capture frames/drops; playback frames/underruns (ARM late); state bits; rate; channels; setParameters count |
-| `+F0..+FC` | ADC setup error, gain registers, frames taken, faults (`overruns \| errors<<16 \| rings<<24`) |
-| `+100..+110` | DAC setup error, gain registers, frames played, faults, effective volume |
-| `+114..+12C` | pump stage/loops, ADC/DAC ISR counts and last events, mailbox withdrawals (bit 31 = AP lost now) |
+| `+C0..+DC` | RPC count, last binder, funcID, result; state bits; rate; channels; setParameters count |
+| `+E0..+F4` | capture: frames, drops, ADC setup error, gain registers, FIFO faults, rings |
+| `+F8..+118` | playback: frames, underruns, primes, DAC setup error, gains, FIFO faults, rings, standbys, effective volume |
+| `+11C..+130` | pump ticks, mailbox withdrawals (bit 31 = AP lost now), fault code and info words |
+| `+134..+140` | per-interrupt trace (only with `AUDIO_FW_TRACE`) |
 
-The flash script zeroes `+00..+FF`; `af_service_init()` zeroes all audio words at boot.
+The authoritative map is the `enum diag_word` in `apps/audio_fw/diag.h`. The flash script zeroes
+`+00..+140`; `af_service_init()` zeroes all audio words at boot.
 
 ---
 
@@ -241,32 +276,23 @@ Findings:
 
 ## 7. Open items (2e)
 
-1. **Audible tests on a stock radio** with `dist/c62-openrtx-dsp/`:
-   - backup (`backup.sh`, full 4 MB read twice), then flash;
-   - test plan in its README: prompts, FM/M17 RX and TX, start/stop cycles, power cycles,
-     1-hour soak.
-   - Not verified yet: L/R order of the codec data, absolute levels, long-term ARM/DAC clock drift.
-2. Make `audio_fw` the default `dsp_firmware.bin`:
-   - `build_c62.sh` builds `hello_world` by default;
-   - OpenRTX pins the stock image's SHA-256 (`C62_DSP_FIRMWARE_SHA256`), which needs a local
-     override.
-3. Docs: update `SETUP.md` (§8 status, audio_fw workflow); retire `docs/mailbox-ipc-issues.md`.
-4. Optional:
+1. **Optional stock-radio extras** (accepted without them) (`dist/c62-openrtx-dsp/README.md`): voice prompts,
+   M17 RX, start/stop and knob power cycles, 1-hour soak; listen for the new jitter buffer and
+   DAC standby (first prompt after a quiet period complete).
+2. **Default `dsp_firmware.bin`**: `build_c62.sh` builds `audio_fw` now, but OpenRTX pins the
+   stock image's SHA-256 (`C62_DSP_FIRMWARE_SHA256`); the open image is flashed separately for now.
+3. Optional:
    - move XOS's own globals to Data RAM 0 as well;
-   - revisit the half-FIFO threshold now that the ISR path is fast;
-   - fix the SDK's `apc_channel_read_LLP_internal()` range check (checks OUT channels for reads).
-5. Commit: everything is uncommitted, and `dist/` is not in `.gitignore`.
+   - fix the SDK's `apc_channel_read_LLP_internal()` range check (checks OUT channels for reads);
+   - test the XOS fatal-error path (exception in interrupt context) on hardware.
 
 ---
 
 ## 8. Repository state
 
-- Base commit `460f9fe` (vendor import). Board port, scripts and docs from milestone 1 are staged.
-- This milestone's work is unstaged or untracked:
-  - `apps/audio_fw/`, `apps/lsf_test/`, `apps/npu_test/`
-  - the SDK, board and tool changes listed in section 5
-  - `STATUS.md`
-  - `dist/c62-openrtx-dsp/`
-- `build/` holds the builds and `build/re/` (stock image copy + `dis.sh`).
-- The SWD radio currently runs the final `audio_fw` image (DSP region only); its ARM image is the
-  `C62_ENABLE_SWD` build with the `threads.c` change.
+- Branch `c62-audio-fw`: `460f9fe` vendor import, `cc61da2` board port and milestone 1,
+  `a80c9c7` audio firmware, `16251bc` first stock radio, then the restructuring above.
+- Not tracked: flash backups (`backup/`, `dist/c62-openrtx-dsp/backup_*`), images in `dist/`,
+  toolchain tarballs, `build/` (builds and `build/re/`, stock image copy + `dis.sh`).
+- The SWD radio runs the final `audio_fw` image (DSP region only); its ARM image is the
+  `C62_ENABLE_SWD` build with the `threads.c` change (`~/Repos/OpenRTX`, uncommitted).
