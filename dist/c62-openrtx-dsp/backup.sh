@@ -9,7 +9,7 @@ cd "$DIR"
 OUT="backup_$(date +%Y%m%d_%H%M%S)"
 mkdir -p "$OUT"
 boot_mode
-echo "Reading 4 MB (about 6 min at 115200 baud)..."
+echo "Reading 4 MB (about 12 min at 115200 baud)..."
 cskburn --read "0x0:$FLASH_SIZE:$OUT/flash_full_4M.bin"
 boot_mode
 echo "Reading it again to verify..."
