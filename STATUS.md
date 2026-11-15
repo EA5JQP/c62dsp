@@ -17,7 +17,17 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: caches enabled, NPU benchmark for FARGAN (2026-11-15)
+## 0. Latest: GCC builds (2026-11-15)
+
+`-DXTENSA_TOOLCHAIN=gcc` builds the SDK and apps with a GNU toolchain for this core
+(GCC 14.2, binutils 2.43.1, newlib 4.5; github.com/EA5JQP/xtensa-gcc-venus), no Cadence tools.
+`hello_world` and `audio_fw` run: SWD radio stage 8, ~9,900 frames each way in 100 s, no
+underruns or faults; stock radio #1 FM/M17 by ear fine (`dist/c62-openrtx-dsp/dsp_firmware_gcc.bin`).
+Limits: no HiFi4 intrinsics in C (assembly only), soft float. GCC needed explicit alignment on
+byte-only objects used as words (LSF message queues, `urpc_frame`, URPC stacks); LSF is compiled
+from a patched copy (`cmake/lsf_sources.cmake`). Not yet tried with GCC: `npu_test`, `npu_bench`.
+
+## 0''. Caches enabled, NPU benchmark for FARGAN (2026-11-15)
 
 **The CP ran without caches until now.** This core has no CACHEATTR register; its cache
 attributes are TLB entries (`XCHAL_HAVE_MIMIC_CACHEATTR`), all "bypass" out of reset. The stock
