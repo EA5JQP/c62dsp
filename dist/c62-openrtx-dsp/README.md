@@ -8,6 +8,7 @@ restore if needed.
 |---|---|---|
 | `openrtx_c62.bin` | `0x000000` | OpenRTX `af710205` (branch `c62-enable-swd`), **normal** build: speaker on, SWD pins in use |
 | `dsp_firmware.bin` | `0x100000` | `apps/audio_fw` (hifi4-base): LSF + audio services, ADC01 capture, DAC01 playback |
+| `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus) |
 | `dsp_firmware_tone.bin` | `0x100000` | fallback: same without any codec access (1 kHz capture tone, playback discarded) |
 
 The C62 flash is 4 MB: OpenRTX `0x000000` (1 MB), DSP `0x100000` (1 MB), factory resources
