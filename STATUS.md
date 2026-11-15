@@ -11,11 +11,28 @@ driver (`csk6_codec.c`) accepts **unmodified**.
 | 2b. Binder services (ServiceManager, AudioFlinger, Policy, Track, Record) | **done, verified** (`csk6codec_init()` succeeds) |
 | 2c. Capture from ADC01 (mic left, BK4819 RX right) | **done, verified** without a speaker (DMA/stream counters) |
 | 2d. Playback to DAC01 (speaker left, BK4819 TX right) | **done, verified** without a speaker (DMA/stream counters) |
-| 2e. Hardening and integration | **partly**: ARM-reboot hang and codec glitches fixed; audible tests, soak, docs pending |
+| 2e. Hardening and integration | **partly**: ARM-reboot hang and codec glitches fixed; first audible tests on a stock radio pass (2026-11-15); rest of the test plan, soak, docs pending |
 
 Nothing is committed yet (see "Repository state").
 
 ---
+
+## 0. Latest: first stock radio (2026-11-15)
+
+- Stock C62, chip ID `300EC702988F32DB`: full 4 MB backup (two identical reads,
+  `dist/c62-openrtx-dsp/backup_20261115_300EC702988F32DB/`, copy in `backup/`), then flashed
+  with the `dist/c62-openrtx-dsp` images (MD5 verified).
+- First boot: `DSP ready`, `All services initialized`, no `csk6_codec` errors, factory TX
+  calibration used.
+- **FM RX audio heard on the speaker** (voice from a second radio) and **FM TX works** (mic
+  → BK4819): capture and playback paths and their left/right order are correct.
+- The Kenwood jack mutes the internal speaker while a plug is in: console (UART2 on that jack)
+  and speaker cannot be used together.
+- Audio quality judged fine by ear (no clicks heard), on RX and on TX.
+- **M17 TX works**: a second radio hears a digital signal (no M17 receiver available to decode
+  it, and no M17 transmitter to test M17 RX).
+- Still to do from the test plan: voice prompts, M17 decode/RX, start/stop and power cycles,
+  1-hour soak.
 
 ## 1. Test setup
 

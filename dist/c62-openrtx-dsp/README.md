@@ -22,8 +22,10 @@ channels `0x3C0000`. Flashing writes only the first two regions.
   can be overridden in the environment. `DRY_RUN=1` only prints the `cskburn` commands.
 
 **BOOT mode**: radio off, hold the **lower side key**, switch on, release. The screen stays dark.
-Every script asks for it before each `cskburn` run. Some adapters let the radio drop out of BOOT
-mode after one session: then just enter it again when asked.
+Every script asks for it before each `cskburn` run: through the CH340 cable `cskburn` cannot
+reset the radio, so **each `cskburn` session needs a fresh BOOT mode entry** (otherwise
+`ERROR [E5003]: Failed to load RAM burner`). The radio is on `/dev/ttyUSB0` (the CH340); on a
+laptop `/dev/ttyACM*` may be a built-in LTE modem, not the radio.
 
 ## 1. Back up the stock firmware (do not skip)
 
@@ -31,7 +33,7 @@ mode after one session: then just enter it again when asked.
 ./backup.sh
 ```
 
-Reads the whole 4 MB twice (about 6 min each at 115200 baud) and keeps the backup only if both
+Reads the whole 4 MB twice (about 12 min each at 115200 baud) and keeps the backup only if both
 reads are identical: `backup_<date>/flash_full_4M.bin` + `SHA256SUMS`. Copy that folder somewhere
 safe; it also holds this radio's own **factory calibration**, which no other radio's backup replaces.
 
@@ -45,7 +47,8 @@ DSP=dsp_firmware_tone.bin ./flash.sh    # or the fallback
 Checks the image checksums, refuses to run without a verified backup (override: `NO_BACKUP=1`),
 writes and verifies both images. Then **power-cycle in NORMAL mode**.
 
-Optional console: `picocom -b 115200 /dev/ttyUSB0` (OpenRTX logs on UART2).
+Optional console: `picocom -b 115200 /dev/ttyUSB0` (OpenRTX logs on UART2). The console is on the
+Kenwood jack, which **mutes the internal speaker** while a plug is in: unplug for audio tests.
 
 ## 3. Test plan (milestone 2e)
 
