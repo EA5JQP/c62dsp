@@ -197,6 +197,8 @@ SECTIONS
     . = ALIGN(4);
     _sharedmem_bss_end = .;
   } > sharedmem_seg
+  /* The diagnostic mirror (c62_diag.h) uses the segment's last 4KB. */
+  ASSERT(_sharedmem_bss_end <= 0x5febf000, ".sharedmem overlaps the diag mirror at 0x5FEBF000")
 
   /* Consumed by crt1-boards (linked via the min-rt specs, but not executed). */
   .bss.table : ALIGN(4)

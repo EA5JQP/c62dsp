@@ -45,6 +45,16 @@ documents architecture, threads, timing, memory and power. Functional changes:
 - `dist/c62-openrtx-dsp/` DSP images rebuilt from this code and flashed to the stock radio
   (DSP region only): **M17 TX and RX confirmed working** by the user. Milestone 2 closed.
 
+## 0a. NPU smoke test (2026-11-15)
+
+`apps/npu_test` on the SWD radio: **all three LUNA operations pass** (DIAG0 `0x900D0007`). NPU
+clock 300 MHz, ID register `0x4476`, `luna_version()` `0x03000200`. Vector add (64 × q7) exact;
+dot product exact (1331); 4×32 · 32×16 matrix multiply within ±1 LSB of the CPU reference (27/64
+exact, the rest rounding vs. truncation), 7,142 CP cycles on the NPU against 198,713 for a plain
+C loop (not a vectorized HiFi4 kernel). So `libluna.a`, the NPU clock/reset sequence and the
+`.sharedmem` placement in Data RAM 1 work with this board port. The report is now mirrored to AP
+`0x280BF040` (`mem32 0x280BF040, 10`).
+
 ## 0b. First stock radio (2026-11-15)
 
 - Stock C62, chip ID `300EC702988F32DB`: full 4 MB backup (two identical reads,
