@@ -43,15 +43,26 @@ add_library(${PROJECT_NAME} ${CSRCS} ${SSRCS})
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE -lreftb -lm -lxtutil)
-
 target_compile_options(
     ${PROJECT_NAME} PRIVATE
     -Werror -Wall -Wextra -Wunused-variable -Wundef -Wstrict-prototypes -Wpointer-arith
-    -Wcast-qual -Wformat-security -Wmissing-prototypes -Wshadow -Wsign-compare -pedantic
-    -Wshadow-all -Wunreachable-code-aggressive -Wduplicate-enum
-    -Wcompare-distinct-pointer-types -Warray-bounds-pointer-arithmetic -Wvla
+    -Wcast-qual -Wmissing-prototypes -Wshadow -Wsign-compare -pedantic
+    -Wvla
 )
+# c62 port: Cadence's libraries and clang-only warnings for xt-clang builds
+# only; the GNU toolchain (XTENSA_TOOLCHAIN=gcc) has newlib's libm instead.
+if(XTENSA_TOOLCHAIN STREQUAL "gcc")
+    target_link_libraries(${PROJECT_NAME} PRIVATE -lm)
+    # xos_hwprofile.c casts between function and object pointers (pedantic);
+    # xos_types.h redefines the <stdint.h> constant macros for assembly.
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wno-pedantic
+        $<$<COMPILE_LANGUAGE:ASM>:-Wno-error>)
+else()
+    target_link_libraries(${PROJECT_NAME} PRIVATE -lreftb -lm -lxtutil)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        -Wformat-security -Wshadow-all -Wunreachable-code-aggressive -Wduplicate-enum
+        -Wcompare-distinct-pointer-types -Warray-bounds-pointer-arithmetic)
+endif()
 
 target_compile_options(
     ${PROJECT_NAME} PRIVATE

@@ -75,7 +75,14 @@
 #define _FAST_DATA_VI           __attribute__ ((section (".dram0.data")))
 //fast data zero initialize
 //#define _FAST_DATA_ZI           __attribute__ ((section (".data_localmem.bss")))
+#if defined(__XCC__) || defined(__clang__)
 #define _FAST_DATA_ZI           __attribute__ ((section (".dram0.bss")))
+#else
+// c62 port: GCC treats any section named *.bss as NOBITS and rejects explicitly
+// initialized variables there (`= 0`); boards/c62/c62_dsp.ld zero-fills
+// .dram0.zi in the same Data RAM 0 region.
+#define _FAST_DATA_ZI           __attribute__ ((section (".dram0.zi")))
+#endif
 
 #define _DMA                    _FAST_DATA_ZI
 #define _DMA_PRAM               __attribute__((aligned(32)))
