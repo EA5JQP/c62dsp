@@ -20,7 +20,7 @@
 
 ENTRY(_header_start)
 
-_memmap_cacheattr_reset = 0x22222222;
+_memmap_cacheattr_reset = 0x2222424F;   /* what entry.S sets (C62_CACHEATTR) */
 _memmap_vecbase_reset   = 0x60008700;
 
 MEMORY
