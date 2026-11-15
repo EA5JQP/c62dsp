@@ -58,7 +58,11 @@ extern "C" {
 extern bool xos_debug_print;
 
 // Debug printf function.
+// c62 port: always_inline only for Cadence's compilers; GCC cannot inline
+// variadic functions.
+#if defined(__XCC__) || defined(__clang__)
 __attribute__((always_inline))
+#endif
 static inline void
 DPRINTF(const char * fmt, ...)
 {

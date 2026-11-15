@@ -394,17 +394,24 @@ xos_clib_thread_cleanup(XosThread * thread)
     // This seems like a bug in newlib.
 
     struct _reent * ptr;
-    FILE *          fp;
-    int32_t         i;
 
     XOS_ASSERT(thread != XOS_NULL);
 
     ptr = &(thread->newlib_reent);
+#if defined(_REENT_SMALL) || !defined(__NEWLIB__) || (__NEWLIB__ < 4) || \
+    ((__NEWLIB__ == 4) && (__NEWLIB_MINOR__ < 3))
+    FILE *          fp;
+    int32_t         i;
+
     fp  = &(ptr->__sf[0]);
 
     for (i = 0; i < 3; ++i, ++fp) {
         fp->_close = XOS_NULL;
     }
+#else
+    // c62 port: since newlib 4.3 the stdio streams are global (__sf[3]),
+    // not per thread, so this thread has none of its own to close.
+#endif
 
     _wrapup_reent(ptr);
     _reclaim_reent(ptr);
