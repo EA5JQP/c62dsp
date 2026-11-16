@@ -16,9 +16,11 @@ if(XTENSA_TOOLCHAIN STREQUAL "gcc")
     # and libgcc from the GNU toolchain; gcc_runtime.c supplies the few system
     # calls and helpers they and the SDK need.
     target_sources(${_target} PRIVATE ${CMAKE_CURRENT_LIST_DIR}/gcc_runtime.c)
-    target_link_libraries(${_target} PRIVATE xthal c gcc)
-    # Pull XOS's vector code out of libxos.a (with xt-clang, the toolchain's
-    # _vectors.o references these); c62_dsp.ld places it in .vecbase.
+    # XOS before libc: it provides newlib's thread-safety hooks
+    # (__malloc_lock, _sbrk_r, ...), which must win over libc's defaults.
+    # XOS also brings the vectors, for apps that don't use it otherwise
+    # (npu_test, fp_bench).
+    target_link_libraries(${_target} PRIVATE xos xthal c gcc)
     target_link_options(${_target} PRIVATE
         -Wl,-u,_WindowOverflow4 -Wl,-u,_UserExceptionVector
         -Wl,-u,_KernelExceptionVector -Wl,-u,_DoubleExceptionVector
