@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "c62_diag.h"
+#include "hwfp.h"
 
 #define RESULTS   ((volatile uint32_t *)0x5FE60000)	/* AP 0x28060000 */
 #define MAGIC     0x46504231u
@@ -38,9 +39,27 @@ enum test {
 	T_EXP_C,		/* expf */
 	T_TANH_C,		/* tanhf */
 	T_SIGMOID_C,		/* 1 / (1 + expf(-x)) */
+	/* hwfp (modules/hwfp): cycles per call/element; result = max error */
+	T_HW_TANH,		/* hwfp_tanh, max abs error vs tanhf over [-8, 8] */
+	T_HW_SIGMOID,		/* hwfp_sigmoid, max abs error vs 1/(1+expf(-x)) */
+	T_HW_RECIP,		/* hwfp_recip, max rel error vs 1.0f/x */
+	T_HW_MADD,		/* hwfp_madd chain, result */
+	T_HW_VDOT,		/* hwfp_vdot, |result - dot_c| */
+	T_HW_VAXPY,		/* hwfp_vaxpy, max abs diff vs C */
+	T_HW_VMUL,		/* hwfp_vmul, max abs diff vs C */
+	T_HW_VADD,		/* hwfp_vadd, max abs diff vs C */
+	T_HW_VTANH,		/* hwfp_vtanh, max abs error vs tanhf */
+	T_HW_VSIGMOID,		/* hwfp_vsigmoid, max abs error */
+	T_HW_VGLU,		/* hwfp_vglu, max abs error vs x*sigmoid(g) */
+	T_HW_VTANH_ODD,		/* hwfp_vtanh with n odd (tail), max abs error */
 };
 
-static float s_a[N_DOT], s_b[N_DOT], s_x[N_LIBM];
+static float s_a[N_DOT] __attribute__((aligned(8))), s_b[N_DOT] __attribute__((aligned(8))), s_x[N_LIBM];
+#define N_ACC 1024
+static float s_v[N_ACC] __attribute__((aligned(8)));	/* inputs over [-8, 8] */
+static float s_y[N_ACC] __attribute__((aligned(8)));
+static float s_ref[N_ACC] __attribute__((aligned(8)));
+
 static volatile float s_sink;
 /* Inputs read at run time, so no compiler can fold a test into a constant. */
 static volatile float s_x0 = 0.5f, s_ka = 0.999f, s_kb = 0.001f;
@@ -226,6 +245,101 @@ int main(void)
 	c62_diag0(0xBF000000u | T_SIGMOID_C);
 	TIME(cyc, res = LIBM_LOOP(1.0f / (1.0f + expf(-x))));
 	record(T_SIGMOID_C, N_LIBM, cyc, res);
+
+	/* ---- hwfp ---------------------------------------------------------- */
+	for (int i = 0; i < N_ACC; i++)
+		s_v[i] = -8.0f + 16.0f * (float)i / (float)(N_ACC - 1);
+
+	{
+		float err = 0.0f, e;
+
+		c62_diag0(0xBF000000u | T_HW_TANH);
+		for (int i = 0; i < N_ACC; i++) {
+			e = fabsf(hwfp_tanh(s_v[i]) - tanhf(s_v[i]));
+			err = e > err ? e : err;
+		}
+		TIME(cyc, res = hwfp_tanh(s_x0));
+		record(T_HW_TANH, 1, cyc, err);
+
+		c62_diag0(0xBF000000u | T_HW_SIGMOID);
+		err = 0.0f;
+		for (int i = 0; i < N_ACC; i++) {
+			e = fabsf(hwfp_sigmoid(s_v[i]) - 1.0f / (1.0f + expf(-s_v[i])));
+			err = e > err ? e : err;
+		}
+		TIME(cyc, res = hwfp_sigmoid(s_x0));
+		record(T_HW_SIGMOID, 1, cyc, err);
+
+		c62_diag0(0xBF000000u | T_HW_RECIP);
+		err = 0.0f;
+		for (int i = 0; i < N_ACC; i++) {
+			float x = s_v[i] + (s_v[i] >= 0.0f ? 0.001f : -0.001f);
+			e = fabsf(hwfp_recip(x) * x - 1.0f);
+			err = e > err ? e : err;
+		}
+		TIME(cyc, res = hwfp_recip(s_x0));
+		record(T_HW_RECIP, 1, cyc, err);
+
+		c62_diag0(0xBF000000u | T_HW_MADD);
+		TIME(cyc, ({ float x = s_x0; for (int i = 0; i < s_n_chain; i++)
+				x = hwfp_madd(s_kb, x, s_ka); res = x; }));
+		record(T_HW_MADD, N_CHAIN, cyc, res);
+
+		c62_diag0(0xBF000000u | T_HW_VDOT);
+		float ref = dot_c(s_a, s_b, N_DOT);
+		TIME(cyc, res = hwfp_vdot(s_a, s_b, s_n_dot));
+		record(T_HW_VDOT, N_DOT, cyc, fabsf(res - ref));
+
+		/* element-wise: reference in C, compare */
+#define CMP_ARRAYS(n) ({ float m_ = 0.0f; for (int i = 0; i < (n); i++) {	\
+		float d_ = fabsf(s_y[i] - s_ref[i]); m_ = d_ > m_ ? d_ : m_; } m_; })
+
+		c62_diag0(0xBF000000u | T_HW_VAXPY);
+		for (int i = 0; i < N_DOT; i++)
+			s_ref[i] = s_b[i] + s_ka * s_a[i];
+		TIME(cyc, ({ memcpy(s_y, s_b, sizeof(s_b)); hwfp_vaxpy(s_y, (const float *)&s_ka, s_a, s_n_dot); res = s_y[0]; }));
+		record(T_HW_VAXPY, N_DOT, cyc, CMP_ARRAYS(N_DOT));
+
+		c62_diag0(0xBF000000u | T_HW_VMUL);
+		for (int i = 0; i < N_DOT; i++)
+			s_ref[i] = s_a[i] * s_b[i];
+		TIME(cyc, ({ hwfp_vmul(s_y, s_a, s_b, s_n_dot); res = s_y[0]; }));
+		record(T_HW_VMUL, N_DOT, cyc, CMP_ARRAYS(N_DOT));
+
+		c62_diag0(0xBF000000u | T_HW_VADD);
+		for (int i = 0; i < N_DOT; i++)
+			s_ref[i] = s_a[i] + s_b[i];
+		TIME(cyc, ({ hwfp_vadd(s_y, s_a, s_b, s_n_dot); res = s_y[0]; }));
+		record(T_HW_VADD, N_DOT, cyc, CMP_ARRAYS(N_DOT));
+
+		c62_diag0(0xBF000000u | T_HW_VTANH);
+		for (int i = 0; i < N_ACC; i++)
+			s_ref[i] = tanhf(s_v[i]);
+		TIME(cyc, ({ hwfp_vtanh(s_y, s_v, N_ACC); res = s_y[0]; }));
+		record(T_HW_VTANH, N_ACC, cyc, CMP_ARRAYS(N_ACC));
+
+		c62_diag0(0xBF000000u | T_HW_VSIGMOID);
+		for (int i = 0; i < N_ACC; i++)
+			s_ref[i] = 1.0f / (1.0f + expf(-s_v[i]));
+		TIME(cyc, ({ hwfp_vsigmoid(s_y, s_v, N_ACC); res = s_y[0]; }));
+		record(T_HW_VSIGMOID, N_ACC, cyc, CMP_ARRAYS(N_ACC));
+
+		c62_diag0(0xBF000000u | T_HW_VGLU);
+		for (int i = 0; i < N_DOT; i++)
+			s_ref[i] = s_a[i] / (1.0f + expf(-s_v[i]));
+		TIME(cyc, ({ hwfp_vglu(s_y, s_a, s_v, N_DOT); res = s_y[0]; }));
+		record(T_HW_VGLU, N_DOT, cyc, CMP_ARRAYS(N_DOT));
+
+		c62_diag0(0xBF000000u | T_HW_VTANH_ODD);
+		for (int i = 0; i < 7; i++)
+			s_ref[i] = tanhf(s_v[100 + i]);
+		s_y[7] = 12345.0f;	/* must stay untouched */
+		hwfp_vtanh(s_y, &s_v[100], 7);
+		float odd_err = CMP_ARRAYS(7);
+		if (s_y[7] != 12345.0f)
+			odd_err = 99.0f;
+		record(T_HW_VTANH_ODD, 7, 0, odd_err);
+	}
 
 	s_sink = res;
 	c62_diag0(0x900D0000u | s_count);

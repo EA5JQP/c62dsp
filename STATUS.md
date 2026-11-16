@@ -17,7 +17,28 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: GCC builds (2026-11-15)
+## 0. Latest: hardware floating point under GCC (`modules/hwfp`, 2026-11-16)
+
+The HiFi4 FPU works on the AE_DR registers, which GCC can't allocate: GCC compiles float C
+to soft float (`apps/fp_bench`: multiply-add 113 vs 7.1 cycles, `tanhf` 2,365 vs 363 with
+xt-clang). `modules/hwfp` gives the hot operations a hardware path with one API for both
+toolchains (GCC: inline asm + 2-way SIMD assembly loops; xt-clang: plain C).
+
+| GCC + hwfp, cycles | per element/call | soft float | xt-clang C | max error |
+|---|---|---|---|---|
+| `hwfp_vdot` | 1.7 | 113 | 7.1 | exact |
+| `hwfp_vmul` / `vadd` | 3.6 | | 7.1 | exact |
+| `hwfp_vtanh` | 22 | 2,365 | 363 (libm) | 5.9e-5 |
+| `hwfp_vsigmoid` / `vglu` | 27.5 / 29.6 | 1,641 | 373 (libm) | 2.9e-5 |
+| `hwfp_tanh` / `recip` scalar | 63 / 25 | | | 5.9e-5 / 6e-8 rel |
+
+tanh/sigmoid are Opus' rational approximations (FARGAN's numerics); reciprocal is Cadence's
+RECIP.S sequence. FARGAN's ~2,000 activations per subframe: ~55k cycles (~7%); the
+activation loops are latency bound and could be interleaved for ~2x. `apps/hwfp_test`: two
+XOS threads using the FPU with preemption every 2 ms, ~11,000 preemptions, 0 mismatches (XOS
+saves coprocessor 1 lazily). The FPU is coprocessor 1 (`AudioEngineLX`).
+
+## 0'''. GCC builds (2026-11-15)
 
 `-DXTENSA_TOOLCHAIN=gcc` builds the SDK and apps with a GNU toolchain for this core
 (GCC 14.2, binutils 2.43.1, newlib 4.5; github.com/EA5JQP/xtensa-gcc-venus), no Cadence tools.
