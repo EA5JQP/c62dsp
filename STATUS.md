@@ -1,6 +1,6 @@
 # Project status
 
-Last update: 2026-11-15. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
+Last update: 2026-11-17. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
 (`dsp_firmware.bin` at flash `0x100000`) with one built from this repo, which OpenRTX's c62 audio
 driver (`csk6_codec.c`) accepts **unmodified**.
 
@@ -17,7 +17,71 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: hardware floating point under GCC (`modules/hwfp`, 2026-11-16)
+## 0. Latest: neural Codec2 decoding on the DSP, heard on radio #1 (2026-11-17)
+
+**Codec2 3200 → FARGAN → 16 kHz runs on the CSK6, all int8**: Codec2-mod parameter decoding
+and Opus' activations on the HiFi4 (float); every FARGAN matrix product int8 (weights per-row
+scaled, activations quantized per call: the `W8A8d` variant of
+`~/Repos/c2-neural-research/quant_eval.py`). The subframe network's 16 layers run on the NPU
+(weights in Data RAM 1), the conditioning network's 3 dense layers on a HiFi4 int8 kernel
+(weights in PSRAM). Opus' `fargan.c`/`nnet.c` run unchanged; Codec2-mod and
+Codec2-mod-neural are submodules in `third_party/`. `apps/fargan_test` decodes 20
+LibriSpeech utterances (113 s) offline, read back over SWD.
+
+| 20 utterances, PESQ-WB | mean |
+|---|---|
+| **DSP, all int8 (current)** | **2.105** |
+| DSP, conditioning network float (first port) | 2.096 |
+| host build of the current code (NPU replaced by C) | 2.100 |
+| Codec2-mod-neural float C decoder | 2.097 |
+| PyTorch float / W8A8d | 2.105 / 2.103 |
+| classic Codec2 3200 (8 kHz) | 1.776 |
+
+Speed (CP 300 MHz, NPU 300 MHz, fargan_test alone): **67% of real time**, worst frame 83%
+(each utterance's first, which primes the network). Per 20 ms frame: NPU 2.88 ms, activation
+quantize/rescale 4.70 ms, conditioning network 1.18 ms (was 4.77 ms in float: 281 KB of
+weights streamed from PSRAM every 10 ms), everything else (Opus' activations, GRU/GLU
+arithmetic, features) 4.61 ms. Next speed-ups: quantize/rescale (~24 cycles per element) and
+the activations are scalar C, HiFi4 2-way float SIMD would cut both.
+
+**Audible demo** (`audio_fw` with `AUDIO_FW_FARGAN_DEMO`, `dist/c62-openrtx-dsp/
+dsp_firmware_fargan.bin`): a priority-2 thread decodes 8 test sentences in a loop, upsamples
+16 → 48 kHz into a 0.5 s ring, and `playback_render()` replaces the speaker channel with it
+while OpenRTX's track runs. Inside audio_fw: 74% of real time, worst frame 98%; 0 demo or
+playback underruns, 0 codec faults. **User confirmed 2026-11-17 on radio #1 (FM, squelch
+open): "audio is good".** Image 1,001,352 bytes.
+
+**Data RAM 0 is not 128 KB** in practice (core-isa.h says so): the first demo put the
+conditioning weights (67 KB) there and they came back corrupted, already at boot and changing
+while running, in fargan_test too. The demo screeched on radio #1. The NPU/HiFi4 self-test
+cannot see this (both read the same memory); weight checksums and comparing the output with
+the host build did. Data RAM 0 stays for the SDK's ~9 KB.
+
+Memory and image:
+
+- `c62_dsp.ld`: Data RAM 1 split into `npu_seg` (752 KB at `0x5FE00000`, `.npu.data` /
+  `.npu.bss`, copied/zeroed by `entry.S`) and `sharedmem_seg` (16 KB: libluna's ~2.3 KB +
+  the diag mirror). The 128 KB that Thinker reserves for `.sharedmem` were unnecessary.
+  `.bss` moved after the loaded sections (it was padding in the `.bin`); stack size per app
+  (`_c62_stack_size`).
+- The DSP flash region is 1 MB (`0x100000`-`0x200000`; the stock "IFLY" container fills it
+  and OpenRTX copies all of it), not 448 KB: `tools/flash_dsp_jlink.sh` now allows 1 MB.
+- In audio_fw the diag page above AP `0x280BFE00` is written by something else (seen:
+  `0x80018001` patterns); only `+0x180`..`+0xDFF` were safe for debug data.
+- A plain J-Link reset while audio_fw streams hangs OpenRTX (the known unread-mailbox trap);
+  clear `0x46100028` first, as `tools/flash_dsp_jlink.sh` does.
+
+**NPU limit refined**: 64 KB of matrix per call *counting the rows rounded up to a multiple
+of 4*. 409 x 160 (65,440 bytes) gives wrong rows from row 0 on, 408 x 160 is exact (same for
+273 x 240, 315 x 208, 95 x 688); the NPU evidently works on groups of 4 rows. Chunks are now
+multiples of 8 rows. The whole 752 KB of `npu_seg` is addressable by the NPU (self-test: all
+19 int8 layers exact against the HiFi4).
+
+The DSP output differs from the host build of the same code by 1-3 LSB at first (float
+rounding, x86 vs HiFi4) and drifts apart through the recurrence, as GAN vocoders do; quality
+is compared with PESQ instead.
+
+## 0''''. Hardware floating point under GCC (`modules/hwfp`, 2026-11-16)
 
 The HiFi4 FPU works on the AE_DR registers, which GCC can't allocate: GCC compiles float C
 to soft float (`apps/fp_bench`: multiply-add 113 vs 7.1 cycles, `tanhf` 2,365 vs 363 with

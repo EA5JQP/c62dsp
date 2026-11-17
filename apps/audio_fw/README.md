@@ -162,6 +162,11 @@ tools/afw_diag.sh -w 5                                                          
 Stock radios are flashed over the serial cable with `dist/c62-openrtx-dsp/` (backup first).
 
 CMake options:
+- `AUDIO_FW_FARGAN_DEMO`: neural Codec2 demo (`fargan_demo.c`). A priority-2 thread decodes
+  8 test sentences with FARGAN (`apps/fargan_test`, NPU + HiFi4, int8) and the speaker channel
+  plays them instead of OpenRTX's audio whenever the track runs. Diag words `demo_*`.
+  `-DAUDIO_FW_DEFINES=FARGAN_DEMO_SNAPSHOT=1` adds a decoded-sample snapshot and weight checksums
+  (layout in `fargan_demo.c`).
 - `AUDIO_FW_TEST_TONE`: test-tone capture and null playback, no codec access. It separates
   codec problems from transport problems.
 - `AUDIO_FW_TRACE`: per-interrupt trace words.

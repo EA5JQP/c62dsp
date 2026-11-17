@@ -22,7 +22,8 @@ DSP_ADDR=0x18100000
 [ -f "$IMG" ] || { echo "No such image: $IMG"; exit 1; }
 [ -x "$JLINK_DIR/JLinkExe" ] || { echo "No JLinkExe in $JLINK_DIR, see SETUP.md"; exit 1; }
 SIZE=$(stat -c %s "$IMG")
-[ "$SIZE" -le $((0x70000)) ] || { echo "Image too big for the DSP partition"; exit 1; }
+# The DSP region is 1 MB (0x100000-0x200000; stock "IFLY" container, OpenRTX copies all of it)
+[ "$SIZE" -le $((0x100000)) ] || { echo "Image too big for the 1 MB DSP partition"; exit 1; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 # DisableAutoUpdateFW first: never let this older DLL touch the probe firmware.

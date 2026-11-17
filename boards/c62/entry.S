@@ -254,6 +254,29 @@ _dsp_start:
     addi    a4, a4, 4
     bltu    a4, a5, 11b
 12:
+    /* Application NPU operands (.npu.data, .npu.bss) in Data RAM 1: same. */
+    .extern _npu_data_load
+    .extern _npu_data_start
+    .extern _npu_data_end
+    .extern _npu_bss_start
+    .extern _npu_bss_end
+    movi    a2, _npu_data_load
+    movi    a4, _npu_data_start
+    movi    a5, _npu_data_end
+    bgeu    a4, a5, 14f
+13: l32i.n  a6, a2, 0
+    s32i.n  a6, a4, 0
+    addi    a2, a2, 4
+    addi    a4, a4, 4
+    bltu    a4, a5, 13b
+14:
+    movi    a4, _npu_bss_start
+    movi    a5, _npu_bss_end
+    bgeu    a4, a5, 16f
+15: s32i.n  a3, a4, 0
+    addi    a4, a4, 4
+    bltu    a4, a5, 15b
+16:
     /* SDK fast data in Data RAM 0 (c62_dsp.ld .dram0.*): copy, then zero bss.
      * Before any C code and before XOS enables interrupts: the XOS interrupt
      * stack lives there. */

@@ -7,11 +7,15 @@
  *   - SDK fast data (.dram0.*) in HiFi4 Data RAM 0 at 0x5FDE0000, copied/zeroed
  *     by entry.S
  *   - everything else (code, data, bss, heap, stack) in PSRAM
- *   - .sharedmem.* (LUNA/NPU command blocks and small NPU buffers) in HiFi4
- *     Data RAM 1 at 0x5FEA0000, the 128KB "sharedmem1" segment ListenAI's own
- *     Thinker LSP and the stock c62 DSP firmware use. Loaded from PSRAM and
- *     copied/zeroed by entry.S. 0x5FE00000-0x5FEA0000 (640KB) stays free for
- *     NPU working memory (Thinker's SHARE_MEM).
+ *   - HiFi4 Data RAM 1 (768KB at 0x5FE00000, NPU address 0) is split in two:
+ *       .npu.data/.npu.bss   0x5FE00000, 752KB: application NPU operands
+ *                            (weights, activations)
+ *       .sharedmem.*         0x5FEBC000, 16KB: LUNA's command and parameter
+ *                            blocks (~2.3KB) and the 4KB diag mirror at the top
+ *     Both are loaded from PSRAM and copied/zeroed by entry.S. ListenAI's
+ *     Thinker LSP and the stock image reserve 128KB for .sharedmem; libluna
+ *     needs only a few KB of it. Apps that address Data RAM 1 directly
+ *     (npu_test, npu_bench) must stay inside npu_seg and define no .npu.*.
  *
  * Vector offsets match the vendor min-rt LSP (arch/min-rt): each vector has a
  * 4-byte literal slot right before it, which the SDK's XOS vectors (built with
@@ -27,10 +31,10 @@ MEMORY
 {
   iram_seg       : org = 0x5ff00000, len = 0x40000
   psram_seg      : org = 0x60000000, len = 4M
-  /* HiFi4 Data RAM 1 (768KB, uncached alias 0x48000000); LUNA maps 0x5FE00000
-   * to NPU address 0. The first 640KB is the AP's SHMEM (0x28000000, unused by
-   * OpenRTX) and is left to the application; the last 128KB holds .sharedmem. */
-  sharedmem_seg  : org = 0x5fea0000, len = 128K
+  /* HiFi4 Data RAM 1 (768KB, uncached alias 0x48000000, = AP SHMEM 0x28000000,
+   * unused by OpenRTX); LUNA maps 0x5FE00000 to NPU address 0. */
+  npu_seg        : org = 0x5fe00000, len = 752K
+  sharedmem_seg  : org = 0x5febc000, len = 16K
   share_sram_seg : org = 0x200c0000, len = 64k
   /* HiFi4 Data RAM 0 (local, uncached). The stock image keeps the SDK's
    * _FAST_DATA there too: driver state, DMA bookkeeping, XOS interrupt stack. */
@@ -143,17 +147,6 @@ SECTIONS
     _data_end = .;
   } > psram_seg
 
-  .bss (NOLOAD) : ALIGN(16)
-  {
-    _bss_start = .;
-    *(.dynsbss .sbss .sbss.* .scommon .dynbss)
-    *(.bss .bss.* COMMON)
-    *(.sram.bss)
-    *(.clib.bss .clib.percpu.bss .rtos.percpu.bss .rtos.bss)
-    . = ALIGN(4);
-    _bss_end = .;
-  } > psram_seg
-
   /* SDK "fast" data (_FAST_DATA_VI/_ZI, _DMA: driver state, DMA channel
    * bookkeeping, the 8KB XOS interrupt stack) in Data RAM 0, as in the stock
    * image, instead of PSRAM: the codec DMA interrupt path touches it every
@@ -175,6 +168,25 @@ SECTIONS
     . = ALIGN(4);
     _dram0_bss_end = .;
   } > dram0_seg
+
+  /* Application NPU operands (int8 weights etc.): __attribute__((section(
+   * ".npu.data"))) for initialized data, ".npu.bss" for buffers. */
+  .npu.data : ALIGN(16)
+  {
+    _npu_data_start = .;
+    *(.npu.data .npu.data.*)
+    . = ALIGN(4);
+    _npu_data_end = .;
+  } > npu_seg AT > psram_seg
+  _npu_data_load = LOADADDR(.npu.data);
+
+  .npu.bss (NOLOAD) : ALIGN(16)
+  {
+    _npu_bss_start = .;
+    *(.npu.bss .npu.bss.*)
+    . = ALIGN(4);
+    _npu_bss_end = .;
+  } > npu_seg
 
   /* NPU-visible data. LUNA keeps its command blocks in .sharedmem.text.* and
    * parameter blocks in .sharedmem.bss; LUNA operands must live here too. */
@@ -209,6 +221,19 @@ SECTIONS
     _bss_table_end = .;
   } > psram_seg
 
+  /* After every section loaded from PSRAM (the .bin ends at the last load
+   * address): a large .bss before them would be padding in the image. */
+  .bss (NOLOAD) : ALIGN(16)
+  {
+    _bss_start = .;
+    *(.dynsbss .sbss .sbss.* .scommon .dynbss)
+    *(.bss .bss.* COMMON)
+    *(.sram.bss)
+    *(.clib.bss .clib.percpu.bss .rtos.percpu.bss .rtos.bss)
+    . = ALIGN(4);
+    _bss_end = .;
+  } > psram_seg
+
   _end = .;
 
   .heap (NOLOAD) : ALIGN(16)
@@ -221,7 +246,8 @@ SECTIONS
   .stack (NOLOAD) : ALIGN(16)
   {
     _stack_sentry = .;
-    . += 32K;
+    /* 32KB unless the app links with -Wl,--defsym=_c62_stack_size=... */
+    . += DEFINED(_c62_stack_size) ? _c62_stack_size : 32K;
     __stack = ALIGN(., 16);
   } > psram_seg
 

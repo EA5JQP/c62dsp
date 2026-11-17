@@ -10,6 +10,7 @@ restore if needed.
 | `dsp_firmware.bin` | `0x100000` | `apps/audio_fw` (hifi4-base): LSF + audio services, ADC01 capture, DAC01 playback |
 | `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus) |
 | `dsp_firmware_tone.bin` | `0x100000` | fallback: same without any codec access (1 kHz capture tone, playback discarded) |
+| `dsp_firmware_fargan.bin` | `0x100000` | demo (2026-11-17): `audio_fw` built with `AUDIO_FW_FARGAN_DEMO`: 8 test sentences decoded on the DSP by the neural Codec2 decoder (FARGAN, int8 on the NPU) replace the speaker audio whenever OpenRTX plays something (FM with the squelch open, M17 RX, beeps); everything else as `dsp_firmware.bin`. `DSP=dsp_firmware_fargan.bin ./flash.sh` |
 
 The C62 flash is 4 MB: OpenRTX `0x000000` (1 MB), DSP `0x100000` (1 MB), factory resources
 `0x200000`, settings `0x2B0000`, factory resources `0x350000`, **factory calibration `0x3B0000`**,

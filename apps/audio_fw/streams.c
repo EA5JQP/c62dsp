@@ -17,6 +17,9 @@
 
 #include "audio_fw.h"
 #include "diag.h"
+#ifdef AUDIO_FW_FARGAN_DEMO
+#include "fargan_demo.h"
+#endif
 
 /* ---- stream objects ---------------------------------------------------------- */
 
@@ -199,8 +202,20 @@ set_underrun(bool underrun)
  * (its clock slower than the DAC's crystal) costs one silent frame plus a
  * refill instead of a run of single-frame gaps.
  */
+static void playback_render_arm(int16_t *frame);
+
 void
 playback_render(int16_t *frame)
+{
+	playback_render_arm(frame);
+#ifdef AUDIO_FW_FARGAN_DEMO
+	if (frame != NULL && g_af.track_running && !g_af.track_muted && !g_af.master_mute)
+		fargan_demo_take(frame, (int32_t)(effective_volume_q12() >> 16));
+#endif
+}
+
+static void
+playback_render_arm(int16_t *frame)
 {
 	if (g_af.track_flush_seq != s_flush_seen || !g_af.track_running) {
 		s_flush_seen = g_af.track_flush_seq;

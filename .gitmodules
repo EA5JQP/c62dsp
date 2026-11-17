@@ -2,3 +2,9 @@
 	path = OpenRTX
 	url = git@github.com:EA5JQP/OpenRTX.git
 	branch = c62_dsp
+[submodule "third_party/Codec2-mod"]
+	path = third_party/Codec2-mod
+	url = https://github.com/M17-Project/Codec2-mod.git
+[submodule "third_party/Codec2-mod-neural"]
+	path = third_party/Codec2-mod-neural
+	url = https://github.com/M17-Project/Codec2-mod-neural.git

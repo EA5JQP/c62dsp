@@ -63,6 +63,12 @@ enum diag_word {
 	DW_TRACE_DAC_ISR,	/* +13C DAC callbacks */
 	DW_TRACE_DAC_EVT,	/* +140 last DAC event | last driver result << 16 */
 
+	/* AUDIO_FW_FARGAN_DEMO (fargan_demo.c) */
+	DW_DEMO_FRAMES,		/* +144 20 ms frames decoded */
+	DW_DEMO_PLAYED,		/* +148 10 ms frames played */
+	DW_DEMO_UNDERRUNS,	/* +14C 10 ms frames the ring was short */
+	DW_DEMO_LOAD,		/* +150 kcycles per 20 ms frame: avg << 16 | max */
+
 	DW_COUNT
 };
 

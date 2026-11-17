@@ -31,6 +31,9 @@
 #include "audio_fw.h"
 #include "c62_diag.h"
 #include "fault.h"
+#ifdef AUDIO_FW_FARGAN_DEMO
+#include "fargan_demo.h"
+#endif
 #include "ic_fence.h"
 #include "lsf.h"
 #include "xos_thread.h"
@@ -137,6 +140,9 @@ main(void)
 			  s_bringup_stack, sizeof(s_bringup_stack), 8, NULL, 0);
 	xos_thread_create(&s_heartbeat_thread, NULL, heartbeat_task, NULL, "heartbeat",
 			  s_heartbeat_stack, sizeof(s_heartbeat_stack), 6, NULL, 0);
+#ifdef AUDIO_FW_FARGAN_DEMO
+	fargan_demo_start();	/* priority 2: runs when everything else waits */
+#endif
 	c62_diag0(0xCC000003u);
 
 	/* The system tick drives XOS sleeps and timers (the pump's included). */
