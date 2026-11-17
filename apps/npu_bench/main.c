@@ -29,7 +29,9 @@
 #include <stdint.h>
 #include <string.h>
 
+#if defined(__clang__) || defined(__XCC__)
 #include <xtensa/tie/xt_hifi4.h>
+#endif
 
 #include "ClockManager.h"
 #include "c62_diag.h"
@@ -221,6 +223,7 @@ static void writeback(const void *p, uint32_t bytes)
  * rows at a time share each activation load. K must be a multiple of 4, the
  * rows 4-byte aligned, x 8-byte aligned.
  */
+#if defined(__clang__) || defined(__XCC__)
 static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32_t n, uint32_t k)
 {
 	uint32_t row = 0;
@@ -260,6 +263,53 @@ static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32
 		out[row] = AE_MOVAD32_L(AE_MOVINT32X2_FROMINT64(AE_SRAI64(a0, 8)));
 	}
 }
+#else
+/* GCC: the same kernel in inline assembly (GCC has no HiFi4 intrinsics). */
+static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32_t n, uint32_t k)
+{
+	uint32_t row = 0;
+
+	for (; row + 1 < n; row += 2) {
+		const int8_t *w0 = w + row * k, *w1 = w0 + k;
+		const int16_t *px = x;
+		int32_t r0, r1;
+
+		__asm__ volatile(
+			"ae_movi aed0, 0\n\tae_movi aed1, 0\n\t"
+			"loopnez %[cnt], 1f\n\t"
+			"ae_l8x4f.ip aed2, %[w0], 4\n\t"
+			"ae_l8x4f.ip aed3, %[w1], 4\n\t"
+			"ae_l16x4.ip aed4, %[px], 8\n\t"
+			"ae_mulaaaaq16 aed0, aed2, aed4\n\t"
+			"ae_mulaaaaq16 aed1, aed3, aed4\n"
+			"1:\n\t"
+			"ae_srai64 aed0, aed0, 8\n\tae_srai64 aed1, aed1, 8\n\t"
+			"ae_movad32.l %[r0], aed0\n\tae_movad32.l %[r1], aed1"
+			: [r0] "=a"(r0), [r1] "=a"(r1), [w0] "+a"(w0), [w1] "+a"(w1), [px] "+a"(px)
+			: [cnt] "a"(k / 4) : "memory");
+		out[row] = r0;
+		out[row + 1] = r1;
+	}
+	if (row < n) {
+		const int8_t *w0 = w + row * k;
+		const int16_t *px = x;
+		int32_t r0;
+
+		__asm__ volatile(
+			"ae_movi aed0, 0\n\t"
+			"loopnez %[cnt], 1f\n\t"
+			"ae_l8x4f.ip aed2, %[w0], 4\n\t"
+			"ae_l16x4.ip aed4, %[px], 8\n\t"
+			"ae_mulaaaaq16 aed0, aed2, aed4\n"
+			"1:\n\t"
+			"ae_srai64 aed0, aed0, 8\n\t"
+			"ae_movad32.l %[r0], aed0"
+			: [r0] "=a"(r0), [w0] "+a"(w0), [px] "+a"(px)
+			: [cnt] "a"(k / 4) : "memory");
+		out[row] = r0;
+	}
+}
+#endif
 
 static void matvec_c_int8(const int8_t *w, const int8_t *x, int32_t *out, uint32_t n, uint32_t k)
 {
