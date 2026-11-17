@@ -17,8 +17,8 @@
 
 #include "audio_fw.h"
 #include "diag.h"
-#ifdef AUDIO_FW_FARGAN_DEMO
-#include "fargan_demo.h"
+#if defined(AUDIO_FW_FARGAN) || defined(AUDIO_FW_FARGAN_DEMO)
+#include "fargan_audio.h"
 #endif
 
 /* ---- stream objects ---------------------------------------------------------- */
@@ -208,9 +208,9 @@ void
 playback_render(int16_t *frame)
 {
 	playback_render_arm(frame);
-#ifdef AUDIO_FW_FARGAN_DEMO
+#if defined(AUDIO_FW_FARGAN) || defined(AUDIO_FW_FARGAN_DEMO)
 	if (frame != NULL && g_af.track_running && !g_af.track_muted && !g_af.master_mute)
-		fargan_demo_take(frame, (int32_t)(effective_volume_q12() >> 16));
+		fargan_audio_take(frame, (int32_t)(effective_volume_q12() >> 16));
 #endif
 }
 

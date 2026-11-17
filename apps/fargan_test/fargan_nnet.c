@@ -7,6 +7,7 @@
  * s = max|x| / 127, then out[n] = scale[n] * s * sum_k w_q[n][k] x_q[k] + bias[n].
  */
 #include "fargan_npu.h"
+#include "fargan_kernels.h"
 
 /* Opus' float code, renamed compute_linear_float() etc. */
 #define RTCD_ARCH float
@@ -19,25 +20,17 @@ static void linear_int8(const LinearLayer *l, float *out, const float *in)
 	const int n = l->nb_outputs, k = l->nb_inputs;
 	int8_t *xq = fargan_npu_x;
 	const int32_t *acc = fargan_npu_out;
-	float m = 0.f, inv, s;
+	float m, inv, s;
 	uint32_t t0, t1, t2;
 
 	celt_assert(k <= FARGAN_NPU_MAX_INPUTS && n <= FARGAN_NPU_MAX_OUTPUTS);
 	t0 = fargan_cycles();
-	for (int i = 0; i < k; i++) {
-		float a = in[i] < 0.f ? -in[i] : in[i];
-		if (a > m)
-			m = a;
-	}
+	m = fargan_maxabs(in, k);
 	if (m < 1e-12f)
 		m = 1e-12f;
 	s = m * (1.f / 127.f);
 	inv = 127.f / m;
-	for (int i = 0; i < k; i++) {
-		float v = in[i] * inv;
-		int q = (int)(v < 0.f ? v - 0.5f : v + 0.5f);
-		xq[i] = (int8_t)(q > 127 ? 127 : (q < -127 ? -127 : q));
-	}
+	fargan_quant(xq, in, inv, k);
 	t1 = fargan_cycles();
 	fargan_npu_matvec((const int8_t *)l->weights, n, k);
 	t2 = fargan_cycles();
@@ -45,11 +38,7 @@ static void linear_int8(const LinearLayer *l, float *out, const float *in)
 		fargan_prof.cond += t2 - t1;
 	else
 		fargan_prof.npu += t2 - t1;
-	for (int i = 0; i < n; i++)
-		out[i] = (float)acc[i] * (l->scale[i] * s);
-	if (l->bias)
-		for (int i = 0; i < n; i++)
-			out[i] += l->bias[i];
+	fargan_rescale(out, acc, l->scale, s, l->bias, n);
 	fargan_prof.quant += (t1 - t0) + (fargan_cycles() - t2);
 	fargan_prof.calls++;
 }
@@ -65,7 +54,15 @@ void compute_linear_c(const LinearLayer *linear, float *out, const float *in)
 
 void compute_activation_c(float *output, const float *input, int N, int activation)
 {
-	compute_activation_float(output, input, N, activation);
+	uint32_t t0 = fargan_cycles();
+
+	if (activation == ACTIVATION_TANH)
+		fargan_tanh(output, input, N);
+	else if (activation == ACTIVATION_SIGMOID)
+		fargan_sigmoid(output, input, N);
+	else
+		compute_activation_float(output, input, N, activation);
+	fargan_prof.act += fargan_cycles() - t0;
 }
 
 void compute_conv2d_c(const Conv2dLayer *conv, float *out, float *mem, const float *in, int height,

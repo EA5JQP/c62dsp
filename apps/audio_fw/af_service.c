@@ -26,6 +26,9 @@
 #include "audio_fw.h"
 #include "af_proto.h"
 #include "diag.h"
+#ifdef AUDIO_FW_FARGAN
+#include "fargan_audio.h"
+#endif
 
 #include "ic_allocator.h"
 #include "lsf.h"
@@ -244,6 +247,12 @@ params_get(const char *keys, size_t len)
 			end++;
 		size_t key_len = end - pos;
 		volatile int32_t *slot = param_slot(&keys[pos], key_len);
+#ifdef AUDIO_FW_FARGAN
+		static const volatile int32_t c2f_supported = 1;	/* OpenRTX: send "c2f=" frames */
+
+		if (key_len == 3 && memcmp(&keys[pos], "c2f", 3) == 0)
+			slot = (volatile int32_t *)&c2f_supported;
+#endif
 
 		/* key, '=', up to 11 characters of value, ';' */
 		if (slot != NULL && out_len + key_len + 13 <= sizeof(out)) {
@@ -363,6 +372,11 @@ set_parameters(const struct af_setParameters_args *a, size_t size)
 {
 	if (size < sizeof(*a) || size - sizeof(*a) < a->keyValuePairs_bytes)
 		return reply_status(AF_BAD_VALUE);
+#ifdef AUDIO_FW_FARGAN
+	/* Codec2 frames for FARGAN, 50 per second: no gain reapplication */
+	if (fargan_audio_param((const char *)(a + 1), a->keyValuePairs_bytes))
+		return reply_status(AF_NO_ERROR);
+#endif
 	diag_set(DW_PARAM_COUNT, ++s_param_calls);
 
 	int status = params_set((const char *)(a + 1), a->keyValuePairs_bytes);

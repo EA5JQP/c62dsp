@@ -29,6 +29,7 @@
 #include "luna.h"
 #include "c2fargan.h"
 #include "fargan_npu.h"
+#include "fargan_kernels.h"
 
 #define IO      ((volatile uint32_t *)0x200C0000)
 #define IO_DATA ((int16_t *)0x200C0400)
@@ -42,7 +43,8 @@ enum io {
 	W_TOTAL, W_FRAMES, W_CYC_MAX, W_CYC_LO,
 	W_CYC_HI, W_NPU_LO, W_NPU_HI, W_QUANT_LO,
 	W_QUANT_HI, W_COND_LO, W_COND_HI, W_CALLS,
-	W_ST_FIRST_BAD, W_UPTIME, W_WORDS
+	W_ST_FIRST_BAD, W_UPTIME, W_KT_RESULT, W_KT_ERR,
+	W_UNALIGNED, W_ACT_LO, W_ACT_HI, W_WORDS
 };
 
 enum state { S_INIT = 1, S_SELFTEST, S_READY, S_DECODING, S_ERROR = 0xDEAD };
@@ -170,6 +172,9 @@ static uint32_t decode(uint32_t utt)
 	IO[W_COND_LO] = (uint32_t)fargan_prof.cond;
 	IO[W_COND_HI] = (uint32_t)(fargan_prof.cond >> 32);
 	IO[W_CALLS] = fargan_prof.calls;
+	IO[W_UNALIGNED] = fargan_prof.unaligned;
+	IO[W_ACT_LO] = (uint32_t)fargan_prof.act;
+	IO[W_ACT_HI] = (uint32_t)(fargan_prof.act >> 32);
 	flush(IO, W_WORDS * 4);
 	return frames * C2F_SAMPLES_PER_FRAME;
 }
@@ -203,6 +208,14 @@ int main(void)
 
 	c62_diag0(0xF6A00002u);
 	selftest();
+	{
+		float err;
+		IO[W_KT_RESULT] = fargan_kernels_selftest(&err);
+		memcpy((void *)&IO[W_KT_ERR], &err, 4);
+		flush(IO, W_WORDS * 4);
+		if (IO[W_KT_RESULT])
+			fail(0x40 | IO[W_KT_RESULT]);
+	}
 	IO[W_MAGIC] = MAGIC;
 	io_set(W_STATE, S_READY);
 	c62_diag0(0xF6A0900Du);

@@ -26,6 +26,7 @@ function(fargan_add target)
 
     set(hot
         ${FARGAN_DIR}/fargan_nnet.c
+        ${FARGAN_DIR}/fargan_kernels.c
         ${model}/fargan_npu_data.c
         ${neur}/src/c2fargan.c
         ${neur}/src/c2f_features.c

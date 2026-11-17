@@ -50,7 +50,7 @@ def parse_layers(src):
 
 def c_floats(name, a):
     body = ",\n".join("    " + ", ".join("%.9g" % v for v in a[i:i + 8]) for i in range(0, len(a), 8))
-    return "static const float %s[%d] = {\n%s\n};\n" % (name, len(a), body)
+    return "static const float %s[%d] __attribute__((aligned(8))) = {\n%s\n};\n" % (name, len(a), body)
 
 def main():
     src_path, out = sys.argv[1:3]

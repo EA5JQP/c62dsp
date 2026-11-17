@@ -11,6 +11,7 @@ restore if needed.
 | `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus) |
 | `dsp_firmware_tone.bin` | `0x100000` | fallback: same without any codec access (1 kHz capture tone, playback discarded) |
 | `dsp_firmware_fargan.bin` | `0x100000` | demo (2026-11-17): `audio_fw` built with `AUDIO_FW_FARGAN_DEMO`: 8 test sentences decoded on the DSP by the neural Codec2 decoder (FARGAN, int8 on the NPU) replace the speaker audio whenever OpenRTX plays something (FM with the squelch open, M17 RX, beeps); everything else as `dsp_firmware.bin`. `DSP=dsp_firmware_fargan.bin ./flash.sh` |
+| `openrtx_c62_fargan.bin` + `dsp_firmware_c2f.bin` | `0x000000` + `0x100000` | **neural M17 receive** (2026-11-17): OpenRTX branch `c62-fargan` forwards every received Codec2 frame to the DSP, `audio_fw` built with `AUDIO_FW_FARGAN` decodes it with FARGAN and plays that instead of the classic audio (which still fills the gaps: start of an over, late frames). `OPENRTX=openrtx_c62_fargan.bin DSP=dsp_firmware_c2f.bin ./flash.sh` |
 
 The C62 flash is 4 MB: OpenRTX `0x000000` (1 MB), DSP `0x100000` (1 MB), factory resources
 `0x200000`, settings `0x2B0000`, factory resources `0x350000`, **factory calibration `0x3B0000`**,

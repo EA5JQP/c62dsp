@@ -10,7 +10,7 @@ MODEL ?= $(APP)/model
 OUT   ?= host_decode
 
 SRC := host_decode.c npu_host.c \
-       $(APP)/fargan_nnet.c $(MODEL)/fargan_npu_data.c \
+       $(APP)/fargan_nnet.c $(APP)/fargan_kernels.c $(MODEL)/fargan_npu_data.c \
        $(NEUR)/src/c2fargan.c $(NEUR)/src/c2f_features.c \
        $(OPUS)/dnn/fargan.c $(OPUS)/dnn/nnet.c $(OPUS)/dnn/parse_lpcnet_weights.c \
        $(wildcard $(C2MOD)/src/*.c)

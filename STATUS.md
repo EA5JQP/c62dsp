@@ -44,6 +44,20 @@ weights streamed from PSRAM every 10 ms), everything else (Opus' activations, GR
 arithmetic, features) 4.61 ms. Next speed-ups: quantize/rescale (~24 cycles per element) and
 the activations are scalar C, HiFi4 2-way float SIMD would cut both.
 
+**SIMD kernels** (`fargan_kernels.c`, 2026-11-17): quantize/rescale and tanh/sigmoid with
+HiFi4 2-way float intrinsics, 4 independent pairs per iteration (the FPU's ~4-cycle latency
+is otherwise exposed: xt-clang does not overlap the iterations), unaligned loads/stores,
+reciprocal seed + 2 Newton steps instead of the IEEE divide sequence. **46% of real time**
+(worst frame 61%), PESQ-WB 2.098 on all 20 utterances; checked against the scalar code at
+boot. Remaining per 20 ms: NPU 2.83, quantize/rescale 2.63 (probably the per-row scale and
+bias tables from PSRAM), conditioning network 1.17, activations 0.66, rest 1.93 ms.
+
+**Live M17 receive** (`AUDIO_FW_FARGAN` + OpenRTX branch `c62-fargan`, built, not yet tested
+over the air): OpenRTX keeps its classic Codec2 decoding and forwards each frame to the DSP
+(`c2f=<hex>` setParameters, sent by the codec worker); the DSP plays FARGAN's output while its
+ring is primed and lets the classic audio through otherwise. Bundle in
+`dist/c62-openrtx-dsp/` (`openrtx_c62_fargan.bin`, `dsp_firmware_c2f.bin`).
+
 **Audible demo** (`audio_fw` with `AUDIO_FW_FARGAN_DEMO`, `dist/c62-openrtx-dsp/
 dsp_firmware_fargan.bin`): a priority-2 thread decodes 8 test sentences in a loop, upsamples
 16 → 48 kHz into a 0.5 s ring, and `playback_render()` replaces the speaker channel with it

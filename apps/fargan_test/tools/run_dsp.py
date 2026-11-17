@@ -18,7 +18,8 @@ MAGIC = 0x4E414746
 W = dict(MAGIC=0, STATE=1, NUTT=2, C2F_SIZE=3, CPU_HZ=4, NPU_HZ=5, ST_LAYERS=6, ST_WRONG=7,
          ST_COMPARED=8, REQ=9, ACK=10, NSAMP=11, TOTAL=12, FRAMES=13, CYC_MAX=14, CYC_LO=15,
          CYC_HI=16, NPU_LO=17, NPU_HI=18, QUANT_LO=19, QUANT_HI=20, COND_LO=21, COND_HI=22,
-         CALLS=23, ST_FIRST_BAD=24, UPTIME=25)
+         CALLS=23, ST_FIRST_BAD=24, UPTIME=25, KT_RESULT=26, KT_ERR=27, UNALIGNED=28, ACT_LO=29,
+         ACT_HI=30)
 
 class Restarted(Exception):
     """the ARM rebooted and reloaded the DSP"""
@@ -101,6 +102,8 @@ def main():
     print("CP %d Hz, NPU %d Hz, %d utterances, self-test: %d/%d NPU outputs wrong (%d layers)"
           % (h[W["CPU_HZ"]], h[W["NPU_HZ"]], h[W["NUTT"]], h[W["ST_WRONG"]], h[W["ST_COMPARED"]],
              h[W["ST_LAYERS"]]))
+    print("SIMD kernel self-test: %d (0 = pass), max tanh/sigmoid difference %g"
+          % (h[W["KT_RESULT"]], struct.unpack("<f", struct.pack("<I", h[W["KT_ERR"]]))[0]))
     hz = h[W["CPU_HZ"]]
     seq = (h[W["ACK"]] >> 24) + 1
     names = read_names(h[W["NUTT"]])
@@ -130,10 +133,11 @@ def main():
                                                     q("QUANT"), q("COND"), stats[W["CALLS"]]))
         csv.flush()
         print("%2d %-18s %4d frames  %5.1f%% of real time (max frame %5.1f%%)  per 20 ms frame: "
-              "NPU %.2f ms, quant %.2f ms, cond %.2f ms, other %.2f ms, %d NPU calls"
+              "NPU %.2f ms, quant %.2f ms, cond %.2f ms, act %.2f ms, other %.2f ms, %d NPU calls, %d scalar fallbacks"
               % (u, names[u], fr, 100 * cyc / (fr * 0.02 * hz), 100 * stats[W["CYC_MAX"]] / (0.02 * hz),
                  1e3 * q("NPU") / fr / hz, 1e3 * q("QUANT") / fr / hz, 1e3 * q("COND") / fr / hz,
-                 1e3 * (cyc - q("NPU") - q("QUANT") - q("COND")) / fr / hz, stats[W["CALLS"]] // fr), flush=True)
+                 1e3 * q("ACT") / fr / hz, 1e3 * (cyc - q("NPU") - q("QUANT") - q("COND") - q("ACT")) / fr / hz,
+                 stats[W["CALLS"]] // fr, stats[W["UNALIGNED"]] // fr), flush=True)
 
 def read_names(n):
     """names from the local model/testvec.bin (the same file is in the image)"""

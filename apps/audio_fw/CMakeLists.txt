@@ -5,8 +5,10 @@
 #   AUDIO_FW_TEST_TONE  test-tone capture and null playback, no codec access
 #   AUDIO_FW_TRACE      per-interrupt trace words in the diag area
 #   AUDIO_FW_DEFINES    extra definitions for test builds
-#   AUDIO_FW_FARGAN_DEMO  neural Codec2 demo: FARGAN-decoded test sentences replace
-#                         the speaker channel whenever OpenRTX plays (fargan_demo.c)
+#   AUDIO_FW_FARGAN     neural Codec2: M17 voice frames forwarded by OpenRTX are
+#                       decoded with FARGAN and replace the speaker audio (fargan_audio.c)
+#   AUDIO_FW_FARGAN_DEMO  demo: FARGAN-decoded test sentences replace the speaker
+#                         channel whenever OpenRTX plays
 cmake_minimum_required(VERSION 3.10)
 include(${SDK_PATH}/cmake/sdk.cmake)
 
@@ -18,6 +20,7 @@ option(AUDIO_FW_TRACE "Per-interrupt trace words in the diag area" OFF)
 # Test builds only, e.g. -DAUDIO_FW_DEFINES="DAC_STANDBY_STRESS_FRAMES=50"
 # (CMAKE_C_FLAGS does not work: sdk.cmake sets the compiler flags itself).
 set(AUDIO_FW_DEFINES "" CACHE STRING "Extra compile definitions (tests)")
+option(AUDIO_FW_FARGAN "Neural Codec2: FARGAN decodes the M17 frames OpenRTX forwards" OFF)
 option(AUDIO_FW_FARGAN_DEMO "FARGAN-decoded test sentences on the speaker (demo)" OFF)
 
 if(AUDIO_FW_TEST_TONE)
@@ -54,13 +57,21 @@ endif()
 if(AUDIO_FW_TRACE)
     target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_TRACE=1)
 endif()
-if(AUDIO_FW_FARGAN_DEMO)
+if(AUDIO_FW_FARGAN AND AUDIO_FW_FARGAN_DEMO)
+    message(FATAL_ERROR "AUDIO_FW_FARGAN and AUDIO_FW_FARGAN_DEMO exclude each other")
+endif()
+if(AUDIO_FW_FARGAN OR AUDIO_FW_FARGAN_DEMO)
     include(${SDK_PATH}/apps/fargan_test/fargan.cmake)
-    fargan_add(${PROJECT_NAME} TESTVEC ${SDK_PATH}/apps/fargan_test/model/testvec_demo.bin)
-    target_sources(${PROJECT_NAME} PRIVATE fargan_demo.c)
-    set_source_files_properties(fargan_demo.c PROPERTIES
+    if(AUDIO_FW_FARGAN_DEMO)
+        fargan_add(${PROJECT_NAME} TESTVEC ${SDK_PATH}/apps/fargan_test/model/testvec_demo.bin)
+        target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_FARGAN_DEMO=1)
+    else()
+        fargan_add(${PROJECT_NAME})
+        target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_FARGAN=1)
+    endif()
+    target_sources(${PROJECT_NAME} PRIVATE fargan_audio.c)
+    set_source_files_properties(fargan_audio.c PROPERTIES
         COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
-    target_compile_definitions(${PROJECT_NAME} PRIVATE AUDIO_FW_FARGAN_DEMO=1)
 endif()
 if(AUDIO_FW_DEFINES)
     target_compile_definitions(${PROJECT_NAME} PRIVATE ${AUDIO_FW_DEFINES})

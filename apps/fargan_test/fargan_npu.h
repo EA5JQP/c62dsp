@@ -50,7 +50,9 @@ typedef struct {
 	uint64_t npu;		/* subframe network: fargan_npu_matvec */
 	uint64_t quant;		/* all int8 layers: quantize, rescale */
 	uint64_t cond;		/* conditioning network: fargan_npu_matvec */
+	uint64_t act;		/* tanh/sigmoid (fargan_kernels.c) */
 	uint32_t calls;		/* fargan_npu_matvec calls */
+	uint32_t unaligned;	/* unused (kernels take any alignment) */
 } fargan_prof_t;
 
 extern fargan_prof_t fargan_prof;
