@@ -28,13 +28,14 @@ toolchains (GCC: inline asm + 2-way SIMD assembly loops; xt-clang: plain C).
 |---|---|---|---|---|
 | `hwfp_vdot` | 1.7 | 113 | 7.1 | exact |
 | `hwfp_vmul` / `vadd` | 3.6 | | 7.1 | exact |
-| `hwfp_vtanh` | 22 | 2,365 | 363 (libm) | 5.9e-5 |
-| `hwfp_vsigmoid` / `vglu` | 27.5 / 29.6 | 1,641 | 373 (libm) | 2.9e-5 |
+| `hwfp_vtanh` | 14 | 2,365 | 363 (libm) | 5.9e-5 |
+| `hwfp_vsigmoid` / `vglu` | 17.5 / 18.7 | 1,641 | 373 (libm) | 2.9e-5 |
 | `hwfp_tanh` / `recip` scalar | 63 / 25 | | | 5.9e-5 / 6e-8 rel |
 
 tanh/sigmoid are Opus' rational approximations (FARGAN's numerics); reciprocal is Cadence's
-RECIP.S sequence. FARGAN's ~2,000 activations per subframe: ~55k cycles (~7%); the
-activation loops are latency bound and could be interleaved for ~2x. `apps/hwfp_test`: two
+RECIP.S sequence. The activation loops interleave two independent streams (2 pairs) to hide
+the 4-cycle FP latency (22 -> 14 cycles for tanh). FARGAN's ~2,000 activations per
+subframe: ~35k cycles (~5%). `apps/hwfp_test`: two
 XOS threads using the FPU with preemption every 2 ms, ~11,000 preemptions, 0 mismatches (XOS
 saves coprocessor 1 lazily). The FPU is coprocessor 1 (`AudioEngineLX`).
 
@@ -46,7 +47,9 @@ saves coprocessor 1 lazily). The FPU is coprocessor 1 (`AudioEngineLX`).
 underruns or faults; stock radio #1 FM/M17 by ear fine (`dist/c62-openrtx-dsp/dsp_firmware_gcc.bin`).
 Limits: no HiFi4 intrinsics in C (assembly only), soft float. GCC needed explicit alignment on
 byte-only objects used as words (LSF message queues, `urpc_frame`, URPC stacks); LSF is compiled
-from a patched copy (`cmake/lsf_sources.cmake`). Not yet tried with GCC: `npu_test`, `npu_bench`.
+from a patched copy (`cmake/lsf_sources.cmake`). `npu_test` and `npu_bench` (libluna) work the same under GCC (subframe on the NPU 89,435
+cycles vs 89,330); npu_bench's HiFi4 matrix kernel in GCC inline asm: 1.53 MAC/cycle (xt-clang
+intrinsics 2.20, which bundle FLIX).
 
 ## 0''. Caches enabled, NPU benchmark for FARGAN (2026-11-15)
 

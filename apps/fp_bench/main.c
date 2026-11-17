@@ -52,6 +52,8 @@ enum test {
 	T_HW_VSIGMOID,		/* hwfp_vsigmoid, max abs error */
 	T_HW_VGLU,		/* hwfp_vglu, max abs error vs x*sigmoid(g) */
 	T_HW_VTANH_ODD,		/* hwfp_vtanh with n odd (tail), max abs error */
+	T_HW_VSIGMOID_ODD,	/* hwfp_vsigmoid, n = 7 */
+	T_HW_VGLU_ODD,		/* hwfp_vglu, n = 7 */
 };
 
 static float s_a[N_DOT] __attribute__((aligned(8))), s_b[N_DOT] __attribute__((aligned(8))), s_x[N_LIBM];
@@ -339,6 +341,24 @@ int main(void)
 		if (s_y[7] != 12345.0f)
 			odd_err = 99.0f;
 		record(T_HW_VTANH_ODD, 7, 0, odd_err);
+
+		for (int i = 0; i < 7; i++)
+			s_ref[i] = 1.0f / (1.0f + expf(-s_v[100 + i]));
+		s_y[7] = 12345.0f;
+		hwfp_vsigmoid(s_y, &s_v[100], 7);
+		odd_err = CMP_ARRAYS(7);
+		if (s_y[7] != 12345.0f)
+			odd_err = 99.0f;
+		record(T_HW_VSIGMOID_ODD, 7, 0, odd_err);
+
+		for (int i = 0; i < 7; i++)
+			s_ref[i] = s_a[i] / (1.0f + expf(-s_v[100 + i]));
+		s_y[7] = 12345.0f;
+		hwfp_vglu(s_y, s_a, &s_v[100], 7);
+		odd_err = CMP_ARRAYS(7);
+		if (s_y[7] != 12345.0f)
+			odd_err = 99.0f;
+		record(T_HW_VGLU_ODD, 7, 0, odd_err);
 	}
 
 	s_sink = res;
