@@ -135,6 +135,71 @@ hwfp_tanh_k:				/* N0 N1 N2 D0 D1 D2 */
 	max.s	aed3, aed3, aed15
 	.endm
 
+/* ---- two streams at once (the main loops) ------------------------------------
+ * The FP latency is 4 cycles and every element is one long dependency chain,
+ * so two independent streams (two pairs = 4 elements) are interleaved
+ * instruction by instruction. Registers are reused as values die, so one
+ * stream needs four: in x (also den), x2 (also 1/den), a (temporary), b
+ * (result). Same constants as TANH_CORE (aed8..aed15). */
+
+	.macro	TANH_PAIR xA, x2A, aA, bA, xB, x2B, aB, bB
+	mul.s	\x2A, \xA, \xA		/* x2 */
+	mul.s	\x2B, \xB, \xB
+	ae_mov	\aA, aed9
+	ae_mov	\aB, aed9
+	madd.s	\aA, aed10, \x2A	/* N1 + N2*x2 */
+	madd.s	\aB, aed10, \x2B
+	ae_mov	\bA, aed8
+	ae_mov	\bB, aed8
+	madd.s	\bA, \aA, \x2A		/* num */
+	madd.s	\bB, \aB, \x2B
+	mul.s	\bA, \bA, \xA		/* num*x; x free */
+	mul.s	\bB, \bB, \xB
+	ae_mov	\aA, aed12
+	ae_mov	\aB, aed12
+	madd.s	\aA, aed13, \x2A	/* D1 + D2*x2 */
+	madd.s	\aB, aed13, \x2B
+	ae_mov	\xA, aed11
+	ae_mov	\xB, aed11
+	madd.s	\xA, \aA, \x2A		/* den, in x; x2 free */
+	madd.s	\xB, \aB, \x2B
+	recip0.s \x2A, \xA		/* 1/den, in x2: seed + two Newton steps */
+	recip0.s \x2B, \xB
+	const.s	\aA, 1
+	const.s	\aB, 1
+	msub.s	\aA, \xA, \x2A
+	msub.s	\aB, \xB, \x2B
+	maddn.s	\x2A, \x2A, \aA
+	maddn.s	\x2B, \x2B, \aB
+	const.s	\aA, 1
+	const.s	\aB, 1
+	msub.s	\aA, \xA, \x2A
+	msub.s	\aB, \xB, \x2B
+	maddn.s	\x2A, \x2A, \aA
+	maddn.s	\x2B, \x2B, \aB
+	mul.s	\bA, \bA, \x2A
+	mul.s	\bB, \bB, \x2B
+	min.s	\bA, \bA, aed14
+	min.s	\bB, \bB, aed14
+	max.s	\bA, \bA, aed15
+	max.s	\bB, \bB, aed15
+	.endm
+
+	/* sigmoid of two streams: in aed0/aed4, out aed2/aed6 */
+	.macro	SIGMOID_PAIR
+	const.s	aed2, 3			/* 0.5 */
+	const.s	aed6, 3
+	mul.s	aed0, aed0, aed2
+	mul.s	aed4, aed4, aed6
+	TANH_PAIR aed0, aed1, aed2, aed3, aed4, aed5, aed6, aed7
+	const.s	aed2, 3
+	const.s	aed6, 3
+	const.s	aed0, 3
+	const.s	aed4, 3
+	madd.s	aed2, aed0, aed3	/* 0.5 + 0.5*tanh */
+	madd.s	aed6, aed4, aed7
+	.endm
+
 	/* sigmoid(x) = 0.5 + 0.5*tanh(0.5*x); in aed0, out aed4 */
 	.macro	SIGMOID_CORE
 	const.s	aed7, 3			/* 0.5 */
@@ -149,44 +214,66 @@ hwfp_tanh_k:				/* N0 N1 N2 D0 D1 D2 */
 
 	FUNC	hwfp_vtanh
 	TANH_SETUP
-	srai	a5, a4, 1
-	loopnez	a5, 1f
+	srai	a5, a4, 2
+	loopnez	a5, 1f			/* 4 elements: two interleaved pairs */
+	ae_l32x2.ip aed0, a3, 8
+	ae_l32x2.ip aed4, a3, 8
+	TANH_PAIR aed0, aed1, aed2, aed3, aed4, aed5, aed6, aed7
+	ae_s32x2.ip aed3, a2, 8
+	ae_s32x2.ip aed7, a2, 8
+1:	bbci	a4, 1, 2f		/* one more pair */
 	ae_l32x2.ip aed0, a3, 8
 	TANH_CORE
 	ae_s32x2.ip aed3, a2, 8
-1:	bbci	a4, 0, 2f
+2:	bbci	a4, 0, 3f		/* odd element */
 	ae_l32.i aed0, a3, 0
 	TANH_CORE
 	ae_s32.l.i aed3, a2, 0
-2:	retw
+3:	retw
 
 /* ---- void hwfp_vsigmoid(float *y, const float *x, int n) ------------------- */
 
 	FUNC	hwfp_vsigmoid
 	TANH_SETUP
-	srai	a5, a4, 1
+	srai	a5, a4, 2
 	loopnez	a5, 1f
+	ae_l32x2.ip aed0, a3, 8
+	ae_l32x2.ip aed4, a3, 8
+	SIGMOID_PAIR
+	ae_s32x2.ip aed2, a2, 8
+	ae_s32x2.ip aed6, a2, 8
+1:	bbci	a4, 1, 2f
 	ae_l32x2.ip aed0, a3, 8
 	SIGMOID_CORE
 	ae_s32x2.ip aed4, a2, 8
-1:	bbci	a4, 0, 2f
+2:	bbci	a4, 0, 3f
 	ae_l32.i aed0, a3, 0
 	SIGMOID_CORE
 	ae_s32.l.i aed4, a2, 0
-2:	retw
+3:	retw
 
 /* ---- void hwfp_vglu(float *y, const float *x, const float *g, int n) ------- */
 
 	FUNC	hwfp_vglu
 	TANH_SETUP
-	srai	a6, a5, 1
+	srai	a6, a5, 2
 	loopnez	a6, 1f
 	ae_l32x2.ip aed0, a4, 8		/* g */
-	SIGMOID_CORE
+	ae_l32x2.ip aed4, a4, 8
+	SIGMOID_PAIR
 	ae_l32x2.ip aed0, a3, 8		/* x */
+	ae_l32x2.ip aed4, a3, 8
+	mul.s	aed2, aed2, aed0
+	mul.s	aed6, aed6, aed4
+	ae_s32x2.ip aed2, a2, 8
+	ae_s32x2.ip aed6, a2, 8
+1:	bbci	a5, 1, 4f
+	ae_l32x2.ip aed0, a4, 8
+	SIGMOID_CORE
+	ae_l32x2.ip aed0, a3, 8
 	mul.s	aed4, aed4, aed0
 	ae_s32x2.ip aed4, a2, 8
-1:	bbci	a5, 0, 2f
+4:	bbci	a5, 0, 2f
 	ae_l32.i aed0, a4, 0
 	SIGMOID_CORE
 	ae_l32.i aed0, a3, 0
