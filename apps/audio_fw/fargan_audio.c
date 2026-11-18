@@ -57,8 +57,11 @@
 #endif
 #else
 #define QUEUE_FRAMES	64		/* 1.28 s of Codec2 frames */
-/* M17 delivers two Codec2 frames every 40 ms: prime with 100 ms */
-#define PRIME_SAMPLES	(48 * 100)
+/* M17 delivers two Codec2 frames every 40 ms: prime with 80 ms (was 100) */
+#ifndef FARGAN_PRIME_MS
+#define FARGAN_PRIME_MS	80
+#endif
+#define PRIME_SAMPLES	(48 * FARGAN_PRIME_MS)
 #ifndef FARGAN_GAIN_Q12
 #define FARGAN_GAIN_Q12	4096		/* as the classic decoder's output */
 #endif

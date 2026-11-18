@@ -166,7 +166,7 @@ CMake options:
   `c62-fargan`) forwards every Codec2 3200 frame it decodes as the parameter `c2f=<hex>`
   (`c2f_reset=1` per stream; `getParameters("c2f")` answers `c2f=1`). A priority-2 thread
   decodes them with FARGAN (`apps/fargan_test`, NPU + HiFi4, int8); while its 48 kHz ring is
-  primed (100 ms) the speaker channel plays it instead of OpenRTX's classic audio, which comes
+  primed (80 ms, `FARGAN_PRIME_MS`) the speaker channel plays it instead of OpenRTX's classic audio, which comes
   back whenever the ring runs dry. Diag words `demo_*` (`demo_queue`: frames received << 16 |
   dropped). `-DAUDIO_FW_DEFINES=FARGAN_AB=1`: A/B test, FARGAN only on odd overs, with a short
   1 kHz beep where it takes over.
