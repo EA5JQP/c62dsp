@@ -48,7 +48,13 @@ EOS
     -autoconnect 0 -nogui 1 -CommandFile "$TMP/flash.jlink" </dev/null ) | tee "$TMP/log.txt" \
     | grep -E "^1800|Flash download|Error|ERROR|Could not|not established"
 
-cmp "$TMP/readback.bin" "$IMG" && echo "DSP image flashed and verified ($SIZE bytes @ $DSP_ADDR)"
+if [ -f "$TMP/readback.bin" ] && cmp -s "$TMP/readback.bin" "$IMG"; then
+    echo "DSP image flashed and verified ($SIZE bytes @ $DSP_ADDR)"
+else
+    # No reboot either: the J-Link was not reachable, or the flash holds something else now.
+    echo "FAILED: the DSP region does not read back as $IMG (probe connected? see the log above)"
+    exit 1
+fi
 
 # Before each reboot the CP->AP mailbox is cleared (REG_CP_MAILBOX_IRQ, W1C): a DSP that is
 # streaming leaves one unread message there, and the rebooting OpenRTX enables its mailbox

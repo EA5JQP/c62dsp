@@ -16,6 +16,10 @@
  *   image (apps/fargan_test/model/testvec_demo.bin) in a loop instead, and the
  *   speaker channel plays them whenever OpenRTX's track runs.
  *
+ * FARGAN_AB (with AUDIO_FW_FARGAN, -DAUDIO_FW_DEFINES=FARGAN_AB=1): A/B test by ear.
+ *   FARGAN plays on odd transmissions (the 1st, 3rd, ... since boot), with a
+ *   short 1 kHz beep where it takes over; even ones stay classic.
+ *
  * Either way the BK4819 TX channel (right) is left as OpenRTX sent it, and
  * playback_render() (streams.c) calls fargan_audio_take() for every frame it
  * renders while the track runs and is not muted.
@@ -75,11 +79,17 @@ static uint32_t s_frames, s_max_kc, s_window, s_window_n;
 #ifndef AUDIO_FW_FARGAN_DEMO
 static uint8_t s_queue[QUEUE_FRAMES][C2F_BYTES_PER_FRAME];
 static volatile uint32_t s_q_wr, s_q_rd;	/* free-running frame counters */
-static volatile uint32_t s_reset_seq;		/* bumped by "c2f_reset" */
+static volatile uint32_t s_reset_seq;		/* bumped by "c2f_reset" ... */
+static volatile uint32_t s_reset_at;		/* ... before queue frame s_reset_at */
 static uint32_t s_q_received, s_q_dropped;
 static XosSem s_q_sem;
-static uint32_t s_reset_seen;			/* pump side */
+/* decoder -> pump: a new stream starts at ring sample s_ring_start */
+static volatile uint32_t s_ring_epoch, s_ring_start;
+static uint32_t s_epoch_seen, s_overs;		/* pump side */
 static bool s_primed;
+#ifdef FARGAN_AB
+static int s_beep_frames;	/* 10 ms frames of beep left */
+#endif
 #endif
 
 /* libluna calls printf() on error paths; there is no console. */
@@ -195,12 +205,19 @@ decoder_loop(c2f_decoder *dec)
 	c2f_init(dec);
 	for (;;) {
 		xos_sem_get(&s_q_sem);
-		if (s_reset_seq != reset_seen) {
-			reset_seen = s_reset_seq;
-			c2f_init(dec);
-			memset(s_hist, 0, sizeof(s_hist));
-		}
-		while (s_q_rd != s_q_wr) {
+		for (;;) {
+			uint32_t seq = s_reset_seq, at = s_reset_at;
+
+			/* the reset takes effect exactly before the new stream's first frame */
+			if (seq != reset_seen && (int32_t)(s_q_rd - at) >= 0) {
+				reset_seen = seq;
+				c2f_init(dec);
+				memset(s_hist, 0, sizeof(s_hist));
+				s_ring_start = s_wr;
+				s_ring_epoch++;
+			}
+			if (s_q_rd == s_q_wr)
+				break;
 			decode_frame(dec, s_queue[s_q_rd % QUEUE_FRAMES]);
 			s_q_rd++;
 		}
@@ -249,6 +266,7 @@ bool
 fargan_audio_param(const char *s, size_t len)
 {
 	if (len >= 9 && memcmp(s, "c2f_reset", 9) == 0) {
+		s_reset_at = s_q_wr;
 		s_reset_seq++;
 		xos_sem_put(&s_q_sem);
 		return true;
@@ -294,11 +312,21 @@ fargan_audio_take(int16_t *frame, int32_t vol_q12)
 		return;
 	}
 #else
-	if (s_reset_seq != s_reset_seen) {	/* new stream: drop the old one's tail */
-		s_reset_seen = s_reset_seq;
-		s_rd = s_wr;
+	bool play = true;
+
+	if (s_ring_epoch != s_epoch_seen) {	/* new stream: drop the old one's tail */
+		s_epoch_seen = s_ring_epoch;
+		if ((int32_t)(s_ring_start - s_rd) > 0)
+			s_rd = s_ring_start;
 		s_primed = false;
+		s_overs++;
+#ifdef FARGAN_AB
+		s_beep_frames = 3;
+#endif
 	}
+#ifdef FARGAN_AB
+	play = s_overs & 1;	/* A/B test: FARGAN on odd overs, classic on even ones */
+#endif
 	if (!s_primed) {
 		if (s_wr - s_rd < PRIME_SAMPLES)
 			return;			/* classic audio stays */
@@ -309,11 +337,23 @@ fargan_audio_take(int16_t *frame, int32_t vol_q12)
 		diag_set(DW_DEMO_UNDERRUNS, ++s_underruns);
 		return;
 	}
+	if (!play) {				/* classic audio, ring consumed in step */
+		s_rd += PCM_FRAME_SAMPLES;
+		return;
+	}
 #endif
 	for (int i = 0; i < PCM_FRAME_SAMPLES; i++) {
 		int32_t v = (s_ring[(s_rd + i) % RING_SAMPLES] * g) >> 12;
 		frame[PCM_CHANNELS * i] = v > 32767 ? 32767 : v < -32768 ? -32768 : (int16_t)v;
 	}
+#ifdef FARGAN_AB
+	if (play && s_beep_frames > 0) {	/* marks where FARGAN takes over: 30 ms, 1 kHz */
+		for (int i = 0; i < PCM_FRAME_SAMPLES; i++)
+			frame[PCM_CHANNELS * i] = (int16_t)(6000.f * sinf(2.f * 3.14159265f * 1000.f *
+							      (float)i / 48000.f));
+		s_beep_frames--;
+	}
+#endif
 	s_rd += PCM_FRAME_SAMPLES;
 	diag_set(DW_DEMO_PLAYED, ++s_played);
 }

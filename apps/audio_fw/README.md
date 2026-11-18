@@ -168,7 +168,8 @@ CMake options:
   decodes them with FARGAN (`apps/fargan_test`, NPU + HiFi4, int8); while its 48 kHz ring is
   primed (100 ms) the speaker channel plays it instead of OpenRTX's classic audio, which comes
   back whenever the ring runs dry. Diag words `demo_*` (`demo_queue`: frames received << 16 |
-  dropped).
+  dropped). `-DAUDIO_FW_DEFINES=FARGAN_AB=1`: A/B test, FARGAN only on odd overs, with a short
+  1 kHz beep where it takes over.
 - `AUDIO_FW_FARGAN_DEMO`: the same decoder on 8 test sentences in a loop, played whenever the
   track runs (heard on radio #1, 2026-11-17).
 - `AUDIO_FW_TEST_TONE`: test-tone capture and null playback, no codec access. It separates

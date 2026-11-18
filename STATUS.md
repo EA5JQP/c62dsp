@@ -52,8 +52,11 @@ reciprocal seed + 2 Newton steps instead of the IEEE divide sequence. **46% of r
 boot. Remaining per 20 ms: NPU 2.83, quantize/rescale 2.63 (probably the per-row scale and
 bias tables from PSRAM), conditioning network 1.17, activations 0.66, rest 1.93 ms.
 
-**Live M17 receive** (`AUDIO_FW_FARGAN` + OpenRTX branch `c62-fargan`, built, not yet tested
-over the air): OpenRTX keeps its classic Codec2 decoding and forwards each frame to the DSP
+**Live M17 receive** (`AUDIO_FW_FARGAN` + OpenRTX branch `c62-fargan`, **works over the air on
+radio #1**, radio #2 transmitting, 2026-11-18). A/B build (`FARGAN_AB`: FARGAN on odd overs
+with a 1 kHz beep where it takes over, classic on even ones): the user heard the beeps and
+judged **the FARGAN overs better**; without the back-to-back comparison the difference had
+not been obvious. Design: OpenRTX keeps its classic Codec2 decoding and forwards each frame to the DSP
 (`c2f=<hex>` setParameters, sent by the codec worker); the DSP plays FARGAN's output while its
 ring is primed and lets the classic audio through otherwise. Bundle in
 `dist/c62-openrtx-dsp/` (`openrtx_c62_fargan.bin`, `dsp_firmware_c2f.bin`).
