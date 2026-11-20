@@ -11,3 +11,10 @@ OpenRTX/build/
 
 # Cadence Xtensa toolchain / core archives: licensed and too large for git
 docs/*.tar.zst
+
+# Vendor datasheets: linked from the docs, not redistributed
+docs/*.pdf
+
+# Local flash dumps and backups (radio-specific, never published)
+backup/
+dist/*/backup_*/
