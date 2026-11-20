@@ -6,7 +6,7 @@ BOOT-mode / NORMAL-mode power-cycle every time), and real debugging on the ARM s
 Sources:
 - ListenAI, *基于J-Link的GDB调试* (J-Link GDB debugging), <https://docs2.listenai.com/x/qGdFIAP2TRV>
   (CSK6-NanoKit / `csk6011a_nano`, Zephyr, VS Code + Cortex-Debug)
-- `docs/csk6011b_ai_soc_datasheet_v2.3.pdf` (pinout, §4.1 Core)
+- ListenAI, *CSK6011B AI SoC Datasheet* v2.3 (pinout, §4.1 Core), from the ListenAI documentation center <https://docs.listenai.com> (not redistributed here)
 - Local install: SEGGER J-Link **V7.98i** in `/opt/SEGGER/JLink`
 
 Status markers: **[doc]** = stated by ListenAI/datasheet, **[local]** = checked on
