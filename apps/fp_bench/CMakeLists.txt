@@ -5,6 +5,6 @@ project(venus_cp)
 add_binary_target(${PROJECT_NAME})
 
 target_sources(${PROJECT_NAME} PRIVATE main.c)
-target_link_libraries(${PROJECT_NAME} PRIVATE hwfp m)
+target_link_libraries(${PROJECT_NAME} PRIVATE m)
 
 set_link_script(${PROJECT_NAME} ${SDK_PATH}/boards/c62)

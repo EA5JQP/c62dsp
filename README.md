@@ -43,8 +43,8 @@ docs/                J-Link guide, mailbox/IPC investigation, history from hello
 
 ## License
 
-The work in this repository (the c62 board port, `cmake/`, `apps/`, `modules/hwfp`,
-`tools/`, `dist/` and the documentation) is licensed under the
+The work in this repository (the c62 board port, `cmake/`, `apps/`, `tools/`,
+`dist/` and the documentation) is licensed under the
 **GNU General Public License v3.0 or later** (`LICENSE`), the same license as
 OpenRTX, whose DSP firmware it is.
 
@@ -56,7 +56,6 @@ Third-party code keeps its own license and copyright notices:
 | `modules/debug` tinyprintf | LGPL-2.1-or-later |
 | `modules/xos` (Cadence XOS) | MIT-style, see the file headers |
 | `third_party/luna` (ListenAI `libluna.a`) | Apache-2.0, `third_party/luna/LICENSE` |
-| `modules/hwfp` tanh/sigmoid approximations (from Opus) | BSD-3-Clause |
 | `OpenRTX` (submodule; LSF sources compiled into some apps) | its own licenses (GPL-3.0 and others, `OpenRTX/LICENSES/`) |
 
 The CSK6011B datasheet referenced in `docs/` is not redistributed here; it is

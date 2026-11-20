@@ -17,27 +17,14 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: hardware floating point under GCC (`modules/hwfp`, 2026-11-16)
+## 0. Latest: hardware floating point under GCC (2026-11-16, removed 2026-11-20)
 
-The HiFi4 FPU works on the AE_DR registers, which GCC can't allocate: GCC compiles float C
-to soft float (`apps/fp_bench`: multiply-add 113 vs 7.1 cycles, `tanhf` 2,365 vs 363 with
-xt-clang). `modules/hwfp` gives the hot operations a hardware path with one API for both
-toolchains (GCC: inline asm + 2-way SIMD assembly loops; xt-clang: plain C).
-
-| GCC + hwfp, cycles | per element/call | soft float | xt-clang C | max error |
-|---|---|---|---|---|
-| `hwfp_vdot` | 1.7 | 113 | 7.1 | exact |
-| `hwfp_vmul` / `vadd` | 3.6 | | 7.1 | exact |
-| `hwfp_vtanh` | 14 | 2,365 | 363 (libm) | 5.9e-5 |
-| `hwfp_vsigmoid` / `vglu` | 17.5 / 18.7 | 1,641 | 373 (libm) | 2.9e-5 |
-| `hwfp_tanh` / `recip` scalar | 63 / 25 | | | 5.9e-5 / 6e-8 rel |
-
-tanh/sigmoid are Opus' rational approximations (FARGAN's numerics); reciprocal is Cadence's
-RECIP.S sequence. The activation loops interleave two independent streams (2 pairs) to hide
-the 4-cycle FP latency (22 -> 14 cycles for tanh). FARGAN's ~2,000 activations per
-subframe: ~35k cycles (~5%). `apps/hwfp_test`: two
-XOS threads using the FPU with preemption every 2 ms, ~11,000 preemptions, 0 mismatches (XOS
-saves coprocessor 1 lazily). The FPU is coprocessor 1 (`AudioEngineLX`).
+GCC can't allocate the HiFi4 FPU registers (AE_DR) and compiles float C to soft float
+(`apps/fp_bench`: multiply-add 113 vs 7.1 cycles, `tanhf` 2,365 vs 363 with xt-clang).
+`modules/hwfp` gave GCC builds a hardware path (inline asm + 2-way SIMD loops: `vdot` 1.7
+cycles/element, `vtanh` 14) and `apps/hwfp_test` showed XOS saves the FPU (coprocessor 1)
+lazily across preemption. audio_fw doesn't use it, so both were removed to keep the
+repository to audio_fw; the last commit with them is `2061c3c`.
 
 ## 0'''. GCC builds (2026-11-15)
 
