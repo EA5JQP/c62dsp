@@ -29,9 +29,16 @@ set_property(CACHE XTENSA_TOOLCHAIN PROPERTY STRINGS xcc gcc)
 # GCC only: the toolchain, and the support directory holding the Cadence
 # runtime headers (MIT), the HAL sources (MIT), the overlay's core config and
 # the GCC replacements for the TIE intrinsic headers.
-set(XTENSA_GCC_ROOT $ENV{HOME}/Repos/xtensa-gcc-venus/x-tools/xtensa-venus-elf
+# Both default to a checkout of github.com/EA5JQP/xtensa-gcc-venus given by
+# the XTENSA_GCC_VENUS environment variable, or else next to this repository.
+if(DEFINED ENV{XTENSA_GCC_VENUS})
+    set(_xtensa_gcc_venus $ENV{XTENSA_GCC_VENUS})
+else()
+    get_filename_component(_xtensa_gcc_venus ${CMAKE_CURRENT_LIST_DIR}/../../xtensa-gcc-venus ABSOLUTE)
+endif()
+set(XTENSA_GCC_ROOT ${_xtensa_gcc_venus}/x-tools/xtensa-venus-elf
     CACHE PATH "GNU toolchain root (bin/xtensa-venus-elf-gcc)")
-set(XTENSA_GCC_SUPPORT $ENV{HOME}/Repos/xtensa-gcc-venus
+set(XTENSA_GCC_SUPPORT ${_xtensa_gcc_venus}
     CACHE PATH "compat/, cadence/ (headers, hal-src) for the GNU toolchain")
 
 set(CMAKE_SYSTEM_NAME Generic)

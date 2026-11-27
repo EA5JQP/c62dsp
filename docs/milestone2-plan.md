@@ -9,7 +9,7 @@ Markers used below: **[verified]** = read in source or observed on hardware in m
 ## 1. Goal and acceptance
 
 Replace ListenAI's closed DSP image with one built from this repo that OpenRTX's c62 audio
-driver (`~/Repos/OpenRTX/platform/drivers/audio/csk6_codec.c`) works with, unmodified.
+driver (`platform/drivers/audio/csk6_codec.c` in OpenRTX's c62 audio branch) works with, unmodified.
 
 Done when, with our image at flash `0x100000` and the OpenRTX `C62_ENABLE_SWD` build:
 
@@ -143,7 +143,7 @@ check for milestone 1) and do the work in a new app, `apps/audio_fw`, copied fro
   `ICStream_Producer_acquireFrame/releaseFrame/commitRemote`. Apply the stored ADC gains.
 - The stock image logs `ADC_PDM_Initialize/PowerControl/Control/Receive/SetVolume` and
   "ADC01 GAIN A[0..1] / D[0..1]" (run `strings` on
-  `~/Repos/OpenRTX/build_c62/zephyr/dsp_firmware.bin`): follow that call order.
+  `<OpenRTX>/build_c62/zephyr/dsp_firmware.bin`): follow that call order.
 - OpenRTX touches the codec itself after start (`disableAdcHpf2()` writes ADC01 R6 and
   expects R5 bits 7|8 set) and restores pins in `restore_dsp_overwrites()`: don't fight it.
 - **Accept**: received audio audible / M17 RX works; frame cadence 10 ms +- jitter.
@@ -176,7 +176,7 @@ stty -F /dev/ttyUSB0 115200 raw -echo; timeout 20 cat /dev/ttyUSB0 | strings   #
   `0x5FEBF000..0x5FEBF0FF` (AP `0x280BF000..FF`, cleared by the flash script). That is the
   only DSP visibility: there is no DSP debugger, and the ARM console is the second witness.
 - ARM-side breakpoints/backtraces: `JLinkGDBServerCLExe` + `arm-zephyr-eabi-gdb` in the
-  `localhost/openrtx-c62` image with `~/Repos/OpenRTX/build_c62_swd/zephyr/zephyr.elf`.
+  `localhost/openrtx-c62` image with `<OpenRTX>/build_c62_swd/zephyr/zephyr.elf`.
 
 ## 6. Rules and traps (learned in milestone 1)
 

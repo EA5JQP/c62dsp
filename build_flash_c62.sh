@@ -34,7 +34,7 @@ PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 APP="${APP:-audio_fw}"
 CMAKE_ARGS="${CMAKE_ARGS:-}"
 
-ARM_SRC="${ARM_SRC:-$HOME/Repos/OpenRTX}"
+ARM_SRC="${ARM_SRC:-}"   # an OpenRTX checkout with a west workspace (WEST_WS)
 WEST_WS="${WEST_WS:-$HOME/.cache/openrtx-c62-ws}"
 ARM_BUILD_NAME="${ARM_BUILD_NAME:-build_c62_flash}"
 ARM_IMAGE="${ARM_IMAGE:-localhost/openrtx-c62}"
@@ -76,6 +76,7 @@ step() { echo; echo "=== $* ==="; }
 command -v podman >/dev/null || die "podman not found"
 podman image exists "$HIFI4_IMAGE" || die "image $HIFI4_IMAGE missing (see docs/Containerfile)"
 podman image exists "$ARM_IMAGE" || die "image $ARM_IMAGE missing"
+[ -n "$ARM_SRC" ] || die "set ARM_SRC to the OpenRTX checkout to build (e.g. ARM_SRC=~/src/OpenRTX)"
 [ -d "$ARM_SRC" ] || die "ARM source tree not found: $ARM_SRC"
 [ -d "$WEST_WS/.west" ] || die "west workspace not found: $WEST_WS"
 

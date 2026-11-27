@@ -219,7 +219,7 @@ Details that matter:
 1. **ARM reboot loop after "All services initialized"** (2a). Not the DSP: OpenRTX's power-off
    check is `Vbat > 3 V`, and power-off on the C62 is a reset. The `C62_ENABLE_SWD` build already
    skipped the boot wait; now it also skips the shutdown check
-   (`~/Repos/OpenRTX/openrtx/src/core/threads.c`, `#ifndef C62_ENABLE_SWD`, uncommitted).
+   (`openrtx/src/core/threads.c` in a local OpenRTX checkout, `#ifndef C62_ENABLE_SWD`, uncommitted).
 2. **`createTrack` −22** (2b): see `sharedBuffer` above.
 3. **Record START never returned** (2d smoke test). The SDK libraries log at debug level; without
    `logInit()`, `logDbg()` writes into an uninitialized ring buffer/event and blocks the caller.
@@ -304,7 +304,7 @@ All marked "c62 port" in the code.
 
 **`CLAUDE.md`**: memory layout, boot sequence, two new pitfalls.
 
-**`~/Repos/OpenRTX`** (branch `c62-enable-swd`, uncommitted):
+**Local OpenRTX checkout** (branch `c62-enable-swd`, uncommitted):
 - `threads.c`: skips the power-off check in `C62_ENABLE_SWD` builds.
 - `platform.c`: the earlier boot-wait change.
 
@@ -315,7 +315,7 @@ All marked "c62 port" in the code.
 
 ## 6. Reverse engineering of the stock image
 
-Ghidra project "LUNA DSP" (`~/Repos/luna_dsp_re`) holds `dsp_firmware.bin` as raw
+A local Ghidra project ("LUNA DSP") holds `dsp_firmware.bin` as raw
 `Xtensa:LE:32:default` at `0x60000000`, with named functions (`ADC_PDM_Receive 0x60046C70`,
 `apc_dual_channel_setup 0x60048AB0`, `AudioStreamInVenus_read 0x6001B200` / `_ctor 0x6001B130`,
 `DAC_Send_Body 0x6004B228`) and labels (APC FIFO table `0x60069064`, IRAM image `0x60071648`).
@@ -356,4 +356,4 @@ Findings:
 - Not tracked: flash backups (`backup/`, `dist/c62-openrtx-dsp/backup_*`), images in `dist/`,
   toolchain tarballs, `build/` (builds and `build/re/`, stock image copy + `dis.sh`).
 - The SWD radio runs the final `audio_fw` image (DSP region only); its ARM image is the
-  `C62_ENABLE_SWD` build with the `threads.c` change (`~/Repos/OpenRTX`, uncommitted).
+  `C62_ENABLE_SWD` build with the `threads.c` change (local OpenRTX checkout, uncommitted).

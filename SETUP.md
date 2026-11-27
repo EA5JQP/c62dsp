@@ -39,14 +39,16 @@ The DSP image lives in flash at offset `0x100000` (CPU `0x18100000`), the ARM im
 ### 3.1 One-time: ListenAI's J-Link build
 Stock SEGGER J-Link V7.98i **rejects** ListenAI's flash loaders
 (`FlashDevice.SectorInfo[] NumEntries = 2048, max. allowed = 512`). Use the J-Link 7.58
-build ListenAI ships (see `../binary-jlink-venus/src/install.ts`):
+build ListenAI ships (see `src/install.ts` in github.com/LISTENAI/binary-jlink-venus,
+cloned below as `binary-jlink-venus`):
 
 ```bash
 mkdir -p ~/tools/jlink-venus ~/tools/dl && cd ~/tools/dl
 curl -fL -C - -o jlink.tar.zst https://cdn.iflyos.cn/public/lisa-binary/jlink/jlink-7.58-linux_x64.tar.zst
 sha256sum jlink.tar.zst     # 7bf75840bfd8ef6ac6aa4e48fe43262b91dea118a2114f4317729dd23007d5df (40038739 bytes)
 zstd -dc jlink.tar.zst | tar -x -C ~/tools/jlink-venus
-cp -r ../Repos/binary-jlink-venus/fixture/. ~/tools/jlink-venus/   # adds the "Venus" device + .FLM loaders
+git clone https://github.com/LISTENAI/binary-jlink-venus.git
+cp -r binary-jlink-venus/fixture/. ~/tools/jlink-venus/   # adds the "Venus" device + .FLM loaders
 ```
 
 It is a third-party binary: it runs only from `~/tools/jlink-venus`, nothing is installed

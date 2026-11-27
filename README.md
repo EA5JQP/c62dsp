@@ -16,7 +16,7 @@ git submodule update --init      # OpenRTX (ARM firmware, branch c62_dsp)
 sudo ./create_containers.sh      # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa)
 ./build_c62.sh                   # DSP app (apps/audio_fw) + ARM firmware
 ./flash_c62.sh                   # flash both over serial, then picocom
-./build_flash_c62.sh [--flash]   # DSP + ARM (podman, ~/Repos/OpenRTX) joined
+ARM_SRC=... ./build_flash_c62.sh [--flash]   # DSP + ARM (podman, OpenRTX checkout) joined
                                  # into one image; --flash burns it in one run
 ```
 

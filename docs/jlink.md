@@ -235,15 +235,17 @@ CP reset/run registers the ARM loader uses (in OpenRTX), which are not documente
 
 ## 8. Letting Claude drive the probe (jlink-mcp)
 
-`~/Repos/jlink-mcp` is an MCP server for J-Link (flash, memory, registers, RTT,
-crash decoding). It is configured for this repo in `.mcp.json`. Claude Code asks to approve the server the first time it starts in this directory:
+[jlink-mcp](https://github.com/Klievan/jlink-mcp) is an MCP server for J-Link (flash,
+memory, registers, RTT, crash decoding). To use it with Claude Code, build it and create a
+`.mcp.json` in the repository root (git-ignored, since the path is per machine; adjust
+`args`). Claude Code asks to approve the server the first time it starts in this directory:
 
 ```json
 {
   "mcpServers": {
     "jlink": {
       "command": "node",
-      "args": ["${HOME}/Repos/jlink-mcp/out/mcp/standalone.js"],
+      "args": ["/path/to/jlink-mcp/out/mcp/standalone.js"],
       "env": { "JLINK_DEVICE": "Cortex-M33", "JLINK_INTERFACE": "SWD", "JLINK_SPEED": "1000",
                "JLINK_INSTALL_DIR": "/opt/SEGGER/JLink" }
     }
@@ -261,7 +263,7 @@ checksum.
 
 - **Use 1 MHz.** At 1 MHz the normal attach worked 5 out of 5 times. At 4 MHz it failed 5 out
   of 5 times (J-Link also reports `SWD speed too high, reduced to 2700 kHz`) and fell back to
-  **connect under reset, which reboots the radio**. That is why `.mcp.json` and
+  **connect under reset, which reboots the radio**. That is why the `.mcp.json` above and
   `tools/jlink_diag.sh` use 1000.
 - **Reads are trustworthy.** Every successful read returned the expected value (10/10
   for each address, ROM checksum 9/9). A failed read returns `Could not read memory`,
