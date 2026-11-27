@@ -1,9 +1,9 @@
 /*
- * npu_bench: can the CSK6 run FARGAN (the neural vocoder of Codec2-mod-neural)?
+ * npu_bench: how fast are batch-1 int8 matrix-vector products on the CSK6?
  *
- * FARGAN's cost is dominated by its subframe network: 13 matrix-vector
- * products per 2.5 ms subframe (~746k weights, each used once per subframe,
- * ~300M multiply-accumulates per second). This benchmark times exactly those
+ * The workload is a small GRU-based neural vocoder's subframe network: 13
+ * matrix-vector products per 2.5 ms subframe (~746k weights, each used once
+ * per subframe, ~300M multiply-accumulates per second). This benchmark times exactly those
  * shapes, batch 1, on
  *   - the NPU through libluna (both operand orientations, int32 and int8
  *     outputs, int4 weights), with every operand in HiFi4 Data RAM 1;
@@ -60,7 +60,7 @@ static int32_t s_ref[1024];
 
 #define RUNS 5
 
-/* FARGAN subframe network, Opus dnn/torch/fargan/fargan.py defaults.
+/* The 13 layer shapes of the subframe network.
  * GRUs as one product over [input, state]: 3H x (in + H). */
 struct layer {
 	uint16_t n, k;		/* outputs, inputs */
@@ -454,8 +454,8 @@ static void bench_layer(uint32_t li)
 
 /* ---- whole subframe ------------------------------------------------------
  *
- * All 13 layers back to back with one shared weight buffer (all of FARGAN's
- * int8 weights would not fit in Data RAM 1 next to the test buffers; the
+ * All 13 layers back to back with one shared weight buffer (all of the
+ * network's int8 weights would not fit in Data RAM 1 next to the test buffers; the
  * timing doesn't depend on the values). */
 static int32_t subframe_npu_a(void)
 {
