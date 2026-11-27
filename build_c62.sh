@@ -3,7 +3,7 @@
 # (OpenRTX, which embeds the DSP image) in the csk6 container.
 #
 #   ./build_c62.sh                 # apps/audio_fw
-#   APP=wamr ./build_c62.sh        # another app under apps/
+#   APP=hello_world ./build_c62.sh # another app under apps/
 #   DSP_ONLY=1 ./build_c62.sh      # skip the ARM build
 #   CMAKE_ARGS="-DCSK6_CHIP=CSK6001_MPW" ./build_c62.sh
 

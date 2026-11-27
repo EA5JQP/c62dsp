@@ -5,7 +5,7 @@
 #
 #   ./build_flash_c62.sh                 # build DSP + ARM, join into c62_full_image.bin
 #   ./build_flash_c62.sh --flash         # ... and flash it at 0x0 (needs BOOT mode)
-#   APP=wamr ./build_flash_c62.sh        # another app under apps/
+#   APP=hello_world ./build_flash_c62.sh # another app under apps/
 #   ./build_flash_c62.sh --arm-dsp       # put OpenRTX's own DSP image at 0x100000
 #   ./build_flash_c62.sh --skip-dsp      # reuse the last DSP build output
 #   ./build_flash_c62.sh --skip-arm      # reuse the last ARM build output

@@ -96,7 +96,7 @@ function(set_link_script target dir)
         set(_target ${target})
         include(${dir}/board.cmake)
     else()
-        # Vendor LSP directory (specs + ldscripts), e.g. ${SDK_PATH}/arch/min-rt.
+        # An LSP directory (specs + ldscripts), such as the vendor's arch/min-rt.
         # NOTE: images linked this way do not carry the boot header the c62 ARM
         # loader expects; use ${SDK_PATH}/boards/c62 for the c62 board.
         target_link_options(${target} PRIVATE -mlsp=${dir})

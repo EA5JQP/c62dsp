@@ -13,7 +13,7 @@
  *     copied/zeroed by entry.S. 0x5FE00000-0x5FEA0000 (640KB) stays free for
  *     NPU working memory (Thinker's SHARE_MEM).
  *
- * Vector offsets match the vendor min-rt LSP (arch/min-rt): each vector has a
+ * Vector offsets match the vendor min-rt LSP (arch/min-rt in 460f9fe): each vector has a
  * 4-byte literal slot right before it, which the SDK's XOS vectors (built with
  * -mlongcalls) use.
  */
