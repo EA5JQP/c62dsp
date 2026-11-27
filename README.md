@@ -13,7 +13,8 @@ closed DSP audio firmware that OpenRTX's c62 audio driver runs on unmodified
 
 ```bash
 git submodule update --init      # OpenRTX (ARM firmware, branch c62_dsp)
-tools/create_containers.sh       # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa)
+tools/create_containers.sh       # one-time: hifi4-dev (Xtensa toolchain) + csk6 (Zephyr/lisa),
+                                 # from existing images (not built here)
 tools/build_c62.sh               # DSP app (apps/audio_fw) + ARM firmware
 tools/flash_c62.sh               # flash both over serial, then picocom
 ARM_SRC=... tools/build_flash_c62.sh [--flash]   # DSP + ARM (podman, OpenRTX checkout) joined
@@ -37,8 +38,6 @@ cmake/sdk.cmake      stand-in for ListenAI's (unavailable) cmake/sdk.py tooling
 modules/             vendor SDK libraries: xos, bsp, driver, debug(dbg), urpc, opicpy
 OpenRTX/             [submodule] ARM firmware that loads/boots the DSP
 tools/               build, flash and container scripts; J-Link helpers (see docs/jlink.md)
-docker/              container images: Cadence Xtensa toolchain (archives not included),
-                     OpenRTX/Zephyr build image (openrtx-c62/)
 docs/                J-Link guide, mailbox/IPC investigation, history from helloworld_c62dsp
 ```
 

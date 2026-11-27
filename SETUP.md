@@ -14,9 +14,7 @@ podman start hifi4-dev            # already created with the bind mount
 podman inspect hifi4-dev --format '{{json .Mounts}}'   # Source == Destination == this repo
 ```
 
-To build the image: put Cadence's `XtensaTools_RI_2021_7_linux.tar.zst` and
-`venus_hifi4_linux-2021.7.tar.zst` (licensed, not in git) into `docker/`, then
-`podman build -t hifi4-dsp-env:test docker/`.
+Building the image is not covered by this repository.
 
 If the container does not exist, `tools/create_containers.sh` creates it (and the `csk6`
 container for the lisa ARM build); or by hand:

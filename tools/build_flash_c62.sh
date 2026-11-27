@@ -76,7 +76,7 @@ die()  { echo "error: $*" >&2; exit 1; }
 step() { echo; echo "=== $* ==="; }
 
 command -v podman >/dev/null || die "podman not found"
-podman image exists "$HIFI4_IMAGE" || die "image $HIFI4_IMAGE missing (see docker/Containerfile)"
+podman image exists "$HIFI4_IMAGE" || die "image $HIFI4_IMAGE missing"
 podman image exists "$ARM_IMAGE" || die "image $ARM_IMAGE missing"
 [ -n "$ARM_SRC" ] || die "set ARM_SRC to the OpenRTX checkout to build (e.g. ARM_SRC=~/src/OpenRTX)"
 [ -d "$ARM_SRC" ] || die "ARM source tree not found: $ARM_SRC"
