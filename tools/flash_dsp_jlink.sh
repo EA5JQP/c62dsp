@@ -22,7 +22,8 @@ DSP_ADDR=0x18100000
 [ -f "$IMG" ] || { echo "No such image: $IMG"; exit 1; }
 [ -x "$JLINK_DIR/JLinkExe" ] || { echo "No JLinkExe in $JLINK_DIR, see SETUP.md"; exit 1; }
 SIZE=$(stat -c %s "$IMG")
-[ "$SIZE" -le $((0x70000)) ] || { echo "Image too big for the DSP partition"; exit 1; }
+# The DSP region is 1 MB (0x100000-0x200000; stock "IFLY" container, OpenRTX copies all of it)
+[ "$SIZE" -le $((0x100000)) ] || { echo "Image too big for the 1 MB DSP partition"; exit 1; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 # DisableAutoUpdateFW first: never let this older DLL touch the probe firmware.
@@ -47,7 +48,13 @@ EOS
     -autoconnect 0 -nogui 1 -CommandFile "$TMP/flash.jlink" </dev/null ) | tee "$TMP/log.txt" \
     | grep -E "^1800|Flash download|Error|ERROR|Could not|not established"
 
-cmp "$TMP/readback.bin" "$IMG" && echo "DSP image flashed and verified ($SIZE bytes @ $DSP_ADDR)"
+if [ -f "$TMP/readback.bin" ] && cmp -s "$TMP/readback.bin" "$IMG"; then
+    echo "DSP image flashed and verified ($SIZE bytes @ $DSP_ADDR)"
+else
+    # No reboot either: the J-Link was not reachable, or the flash holds something else now.
+    echo "FAILED: the DSP region does not read back as $IMG (probe connected? see the log above)"
+    exit 1
+fi
 
 # Before each reboot the CP->AP mailbox is cleared (REG_CP_MAILBOX_IRQ, W1C): a DSP that is
 # streaming leaves one unread message there, and the rebooting OpenRTX enables its mailbox
