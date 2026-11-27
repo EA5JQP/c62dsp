@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Wire contract between the OpenRTX audio client (ListenAI's "af" library,
  * modules/lib/af/ in OpenRTX's west workspace) and this DSP firmware.
  *

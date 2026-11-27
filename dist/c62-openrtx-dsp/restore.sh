@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Put the stock firmware back: write a full backup made by backup.sh.
 #   ./restore.sh backup_YYYYMMDD_HHMMSS
 set -e

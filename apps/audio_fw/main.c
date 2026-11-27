@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * audio_fw entry point: boot, threads, and the LSF bring-up sequence OpenRTX's
  * LSF controller (platform/targets/c62/lsf.c) expects:
  *

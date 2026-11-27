@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Shared-PSRAM diagnostic words for the CSK6 (c62) CP.
  *
  * The CP has no console of its own by default. The ARM (OpenRTX) firmware

@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * The pump: the one thread that moves audio. Every 10 ms (a periodic XOS
  * timer posting a semaphore) it
  *   1. hands every finished capture frame to the ARM (capture_take ->

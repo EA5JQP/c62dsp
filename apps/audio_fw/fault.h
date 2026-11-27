@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Fault reporting. The DSP cannot restart itself usefully: the ARM owns the
  * LSF session and only re-establishes it when it reloads the DSP. So a fault
  * is made visible and contained instead:

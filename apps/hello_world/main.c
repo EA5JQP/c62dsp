@@ -1,4 +1,8 @@
 /*
+ * Modified by EA5JQP (2026) for the CSK6 c62 board port;
+ * see the git history of this repository for the changes.
+ */
+/*
  * CP hello world for the CSK6 (c62) board.
  *
  * Follows the vendor startup (real CP clock, XOS system timer, xos_start) and

@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * fp_bench: single-precision floating point on the HiFi4, compiled C against
  * the hardware FP instructions.
  *

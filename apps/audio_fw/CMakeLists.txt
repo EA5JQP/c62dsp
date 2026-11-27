@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # audio_fw: DSP audio firmware for OpenRTX on the CSK6 / Retevis C62.
 # See README.md in this directory.
 #

@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * CP LSF server bring-up for the CSK6 (c62): lsf_init() + lsf_connect() over
  * URPC, to see whether the ARM side (OpenRTX LSF client) can connect.
  *

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # afw_diag.sh [-w SECONDS] [name...]
 #
 # Read apps/audio_fw's diagnostic words over SWD (ARM debug port, J-Link) and print them with

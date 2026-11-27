@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Diagnostics: the DSP has no console and no debugger in this setup, so state
  * and counters go to words in HiFi4 Data RAM 1, which the ARM's debug port can
  * read (CP 0x5FEBF000 = AP 0x280BF000; see boards/c62/include/c62_diag.h and

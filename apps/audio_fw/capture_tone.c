@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Capture backend for AUDIO_FW_TEST_TONE builds: no codec access at all. While
  * the record runs, produces a 1 kHz sine on both channels at the real frame
  * rate (paced by the CPU cycle counter), so the transport to the ARM can be

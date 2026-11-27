@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * CSK6 (c62) HiFi4 CP bootstrap.
  *
  * Ported from helloworld_c62dsp/c62_dsp_hello/src/entry.S (proven on hardware).

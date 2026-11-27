@@ -1,4 +1,8 @@
 /*
+ * Modified by EA5JQP (2026) for the CSK6 c62 board port;
+ * see the git history of this repository for the changes.
+ */
+/*
  * urpc_server_eth_udp.c
  *
  *  Created on: Jan 30, 2016

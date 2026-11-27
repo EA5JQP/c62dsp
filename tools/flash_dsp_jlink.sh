@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Flash ONLY the DSP image (flash offset 0x100000 = CPU 0x18100000) over J-Link,
 # with ListenAI's J-Link 7.58 (see SETUP.md). Never touches the ARM image at 0x0.
 # No BOOT mode needed: the core is caught at the ROM reset vector (DEMCR.VC_CORERESET +

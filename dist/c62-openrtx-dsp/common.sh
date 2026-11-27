@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Shared by backup.sh / flash.sh / restore.sh. cskburn runs from the
 # localhost/openrtx-c62 container (rootless podman), talking to the radio's
 # serial port in BOOT mode.

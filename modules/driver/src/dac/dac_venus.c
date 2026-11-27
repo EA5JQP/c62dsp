@@ -1,4 +1,8 @@
 /*
+ * Modified by EA5JQP (2026) for the CSK6 c62 board port;
+ * see the git history of this repository for the changes.
+ */
+/*
  * dac_venus.c
  *
  *  Created on: Mar. 9, 2021

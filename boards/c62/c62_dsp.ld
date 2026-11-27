@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Linker script for the CSK6 (c62) HiFi4 CP, loaded by the ARM (OpenRTX) firmware.
  *
  * Ported from helloworld_c62dsp/c62_dsp_hello/boards/c62_dsp.ld (proven to boot):

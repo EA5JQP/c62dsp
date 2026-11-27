@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Flash OpenRTX (0x000000) + the DSP firmware (0x100000). Only the first 2 MB
 # are touched: factory data, calibration, settings and channels stay as they are.
 #   ./flash.sh                              the audio_fw image

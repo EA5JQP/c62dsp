@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Playback backend: DAC01 (left = speaker, right = BK4819 TX audio), 48 kHz,
  * 16-bit, interleaved stereo.
  *

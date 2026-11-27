@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * npu_bench: how fast are batch-1 int8 matrix-vector products on the CSK6?
  *
  * The workload is a small GRU-based neural vocoder's subframe network: 13

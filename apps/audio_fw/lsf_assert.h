@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Forced into every LSF server source (CMakeLists.txt, -include) so that its
  * IC_ASSERT reports through fault.c instead of spinning silently in
  * `while (1);` (ic_common.h). The LSF sources are compiled unmodified from

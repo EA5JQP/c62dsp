@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Read npu_bench's results over SWD (Data RAM 1, AP 0x28060000) and print them.
 set -euo pipefail
 JLINK=${JLINK:-/opt/SEGGER/JLink/JLinkExe}

@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Build the DSP application (hifi4-dev container) and the ARM firmware
 # (OpenRTX in its Zephyr container), join both images into a single file and,
 # optionally, flash that file with one cskburn run.
@@ -56,7 +58,7 @@ SKIP_ARM=0
 PORT="${PORT:-/dev/ttyUSB0}"
 BAUD="${BAUD:-115200}"
 
-usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,30p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while (($#)); do
     case "$1" in

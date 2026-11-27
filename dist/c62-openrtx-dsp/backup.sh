@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Back up the radio's whole flash (4 MB: firmware, DSP image, factory data,
 # calibration, settings, channels) BEFORE flashing anything. Reads it twice
 # and only keeps the backup if both reads are identical.

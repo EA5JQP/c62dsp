@@ -1,3 +1,7 @@
+/*
+ * Modified by EA5JQP (2026) for the CSK6 c62 board port;
+ * see the git history of this repository for the changes.
+ */
 
 // xos_clib.c - XOS C library management.
 

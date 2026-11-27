@@ -1,3 +1,5 @@
+# Modified by EA5JQP (2026) for the CSK6 c62 board port;
+# see the git history of this repository for the changes.
 set(XTENSA_CORE venus_hifi4)
 set(XTENSA_RI RI-2021.7)
 

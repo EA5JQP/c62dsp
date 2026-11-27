@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Minimal stand-in for ListenAI's `cmake` submodule (sdk.py / sdk.cmake), which is
 # not available. Provides the same API the apps use:
 #

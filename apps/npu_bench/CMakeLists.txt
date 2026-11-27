@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 cmake_minimum_required(VERSION 3.10)
 include(${SDK_PATH}/cmake/sdk.cmake)
 

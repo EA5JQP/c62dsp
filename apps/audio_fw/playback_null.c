@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Playback backend for AUDIO_FW_TEST_TONE builds: no codec access at all.
  * Consumes the track at the real frame rate (paced by the CPU cycle counter)
  * and discards it, so the transport from the ARM can be tested independently

@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * audio_fw: DSP (HiFi4 CP) audio firmware for the CSK6 / Retevis C62, serving
  * OpenRTX's c62 audio driver. Module map, threads and data flow: README.md.
  *

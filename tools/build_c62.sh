@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Build the CP (DSP) app in the hifi4-dev container, then the ARM firmware
 # (OpenRTX, which embeds the DSP image) in the csk6 container.
 #

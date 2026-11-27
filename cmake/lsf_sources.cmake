@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # LSF server sources (ListenAI's inter-core framework, DSP side), compiled from
 # OpenRTX's vendored copy. Sets LSF_SERVER_DIR (include dir), LSF_SRCS,
 # LSF_COMPILE_OPTIONS (extra options for LSF_SRCS) and LSF_COMPAT_DIR: put it

@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * ICStreams to the ARM and the frame-level data path.
  *
  * OpenRTX's StreamManager connects to three ICStreams by ID:

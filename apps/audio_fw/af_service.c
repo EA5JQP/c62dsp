@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Binder services of ListenAI's audio framework ("af"), DSP side, as OpenRTX's
  * c62 audio client uses them. Wire format: af_proto.h.
  *

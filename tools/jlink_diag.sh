@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Read the DSP's shared-PSRAM diag words through J-Link (ARM debug port), no UART needed.
 # See docs/jlink.md §6 and boards/c62/include/c62_diag.h.
 #

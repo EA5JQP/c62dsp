@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * Runtime support for GNU toolchain builds (XTENSA_TOOLCHAIN=gcc): the system
  * calls newlib expects on bare metal (it is built without its own), plus
  * abort(), which newlib leaves to the platform. With xt-clang the toolchain's

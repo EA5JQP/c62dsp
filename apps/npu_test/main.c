@@ -1,4 +1,8 @@
 /*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 EA5JQP
+ */
+/*
  * NPU (LUNA) smoke test for the CSK6 (c62) CP.
  *
  * Runs three LUNA operations on the NPU and checks them against a CPU

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
 # Board support for the CSK6 (c62) CP image booted by the OpenRTX ARM firmware.
 # Included by set_link_script(<target> ${SDK_PATH}/boards/c62) from cmake/sdk.cmake,
 # with _target set to the application target.
