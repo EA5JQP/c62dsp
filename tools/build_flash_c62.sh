@@ -3,13 +3,13 @@
 # (OpenRTX in its Zephyr container), join both images into a single file and,
 # optionally, flash that file with one cskburn run.
 #
-#   ./build_flash_c62.sh                 # build DSP + ARM, join into c62_full_image.bin
-#   ./build_flash_c62.sh --flash         # ... and flash it at 0x0 (needs BOOT mode)
-#   APP=hello_world ./build_flash_c62.sh # another app under apps/
-#   ./build_flash_c62.sh --arm-dsp       # put OpenRTX's own DSP image at 0x100000
-#   ./build_flash_c62.sh --skip-dsp      # reuse the last DSP build output
-#   ./build_flash_c62.sh --skip-arm      # reuse the last ARM build output
-#   DSP_BIN=/path/to/image.bin ./build_flash_c62.sh   # join a specific DSP image
+#   tools/build_flash_c62.sh                 # build DSP + ARM, join into c62_full_image.bin
+#   tools/build_flash_c62.sh --flash         # ... and flash it at 0x0 (needs BOOT mode)
+#   APP=hello_world tools/build_flash_c62.sh # another app under apps/
+#   tools/build_flash_c62.sh --arm-dsp       # put OpenRTX's own DSP image at 0x100000
+#   tools/build_flash_c62.sh --skip-dsp      # reuse the last DSP build output
+#   tools/build_flash_c62.sh --skip-arm      # reuse the last ARM build output
+#   DSP_BIN=/path/to/image.bin tools/build_flash_c62.sh   # join a specific DSP image
 #
 # The joined image follows the flash layout of the c62 board
 # (OpenRTX platform/targets/c62/c62.dts):
@@ -29,7 +29,7 @@
 
 set -euo pipefail
 
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 APP="${APP:-audio_fw}"
 CMAKE_ARGS="${CMAKE_ARGS:-}"
@@ -74,7 +74,7 @@ die()  { echo "error: $*" >&2; exit 1; }
 step() { echo; echo "=== $* ==="; }
 
 command -v podman >/dev/null || die "podman not found"
-podman image exists "$HIFI4_IMAGE" || die "image $HIFI4_IMAGE missing (see docs/Containerfile)"
+podman image exists "$HIFI4_IMAGE" || die "image $HIFI4_IMAGE missing (see docker/Containerfile)"
 podman image exists "$ARM_IMAGE" || die "image $ARM_IMAGE missing"
 [ -n "$ARM_SRC" ] || die "set ARM_SRC to the OpenRTX checkout to build (e.g. ARM_SRC=~/src/OpenRTX)"
 [ -d "$ARM_SRC" ] || die "ARM source tree not found: $ARM_SRC"

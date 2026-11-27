@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ARM_DIR="$PROJECT_ROOT/OpenRTX"
 PORT="${PORT:-/dev/ttyUSB0}"
 BAUD="${BAUD:-115200}"

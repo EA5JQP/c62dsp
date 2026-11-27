@@ -13,7 +13,11 @@ podman start hifi4-dev            # already created with the bind mount
 podman inspect hifi4-dev --format '{{json .Mounts}}'   # Source == Destination == this repo
 ```
 
-(If it does not exist: `podman run -d --name hifi4-dev -v "$PWD:$PWD" -w "$PWD" hifi4-dsp-env:test tail -f /dev/null`.)
+To build the image: put Cadence's `XtensaTools_RI_2021_7_linux.tar.zst` and
+`venus_hifi4_linux-2021.7.tar.zst` (licensed, not in git) into `docker/`, then
+`podman build -t hifi4-dsp-env:test docker/`.
+
+(If the container does not exist: `podman run -d --name hifi4-dev -v "$PWD:$PWD" -w "$PWD" hifi4-dsp-env:test tail -f /dev/null`.)
 
 ## 2. Build a DSP app
 
@@ -29,7 +33,7 @@ Apps: `hello_world` (diag counters), `npu_test`, `lsf_test` (LSF server bring-up
 milestone 1 of a DSP image compatible with OpenRTX's LSF audio client).
 `lsf_test` compiles the LSF server from
 `OpenRTX/platform/targets/c62/modules/lib/lsf/lsf_server/src`.
-`build_c62.sh` does the same with `docker exec`; replace `docker` with `podman`.
+`tools/build_c62.sh` does the same with `docker exec`; replace `docker` with `podman`.
 
 ## 3. Flash the DSP over J-Link (fully automated, no serial adapter)
 
@@ -183,7 +187,7 @@ Done: OpenRTX's audio runs on `apps/audio_fw` (architecture in `apps/audio_fw/RE
 history and measurements in `STATUS.md`). Working notes for this setup:
 
 - **Build and flash** as in sections 2-3 with `apps/audio_fw` (now the default app of
-  `build_c62.sh` and `build_flash_c62.sh`). Stock radios: `dist/c62-openrtx-dsp/` over the K-plug
+  `tools/build_c62.sh` and `tools/build_flash_c62.sh`). Stock radios: `dist/c62-openrtx-dsp/` over the K-plug
   serial cable, each `cskburn` run in a fresh BOOT mode entry, full 4 MB backup first (~12 min
   per read at 115200 baud).
 - **Observe**: the audio_fw diag words start at AP `0x280BF0C0` (`apps/audio_fw/diag.h`); read them

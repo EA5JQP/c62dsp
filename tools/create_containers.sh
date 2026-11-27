@@ -1,8 +1,8 @@
 #!/bin/bash
-# Usage: sudo ./create_containers.sh
+# Usage: sudo tools/create_containers.sh
 # Creates both containers with bind mounts for building.
 
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HIFI4_IMAGE="${HIFI4_IMAGE:-hifi4-dsp-env:test}"
 
 set -e

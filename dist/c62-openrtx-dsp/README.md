@@ -30,7 +30,7 @@ sha256sum -c SHA256SUMS
 - USB-serial adapter on the radio's programming port (CH340 seen as `/dev/ttyUSB0`), your user in
   group `dialout`.
 - `podman` and the `localhost/openrtx-c62` image (it contains `cskburn`).
-- `PORT`, `BAUD` (default 115200) and `CHIP` (default `venus`; the old `flash_c62.sh` used `6`)
+- `PORT`, `BAUD` (default 115200) and `CHIP` (default `venus`; `tools/flash_c62.sh` uses `6`)
   can be overridden in the environment. `DRY_RUN=1` only prints the `cskburn` commands.
 
 **BOOT mode**: radio off, hold the **lower side key**, switch on, release. The screen stays dark.

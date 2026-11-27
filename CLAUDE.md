@@ -12,14 +12,14 @@ No tests or linters. The toolchains live in Docker containers that bind-mount th
 
 ```bash
 git submodule update --init
-sudo ./create_containers.sh                 # hifi4-dev (image $HIFI4_IMAGE) + csk6 (listenai/csk6)
-./build_c62.sh                              # apps/audio_fw -> build/audio_fw/venus_cp.{elf,bin,map} -> dsp_firmware.bin, then ARM build
-APP=foo DSP_ONLY=1 ./build_c62.sh           # build only apps/foo
-CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON" ./build_c62.sh   # audio_fw without codec access
-./flash_c62.sh                              # interactive: ARM @0x0, DSP @0x100000 (cskburn), then picocom; PORT/BAUD override
+sudo tools/create_containers.sh             # hifi4-dev (image $HIFI4_IMAGE) + csk6 (listenai/csk6)
+tools/build_c62.sh                          # apps/audio_fw -> build/audio_fw/venus_cp.{elf,bin,map} -> dsp_firmware.bin, then ARM build
+APP=foo DSP_ONLY=1 tools/build_c62.sh       # build only apps/foo
+CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON" tools/build_c62.sh   # audio_fw without codec access
+tools/flash_c62.sh                          # interactive: ARM @0x0, DSP @0x100000 (cskburn), then picocom; PORT/BAUD override
 ```
 
-- The ARM image must be rebuilt after every DSP change, because it embeds `OpenRTX/dsp_firmware.bin`. `build_c62.sh` deletes `build/<app>` on every run, copies the `.bin` to `./dsp_firmware.bin` and then to `OpenRTX/dsp_firmware.bin`.
+- The ARM image must be rebuilt after every DSP change, because it embeds `OpenRTX/dsp_firmware.bin`. `tools/build_c62.sh` deletes `build/<app>` on every run, copies the `.bin` to `./dsp_firmware.bin` and then to `OpenRTX/dsp_firmware.bin`.
 - Flashing needs BOOT mode. Afterwards **power-cycle in NORMAL mode**, otherwise nothing runs.
 - GNU toolchain instead of Cadence's: `-DXTENSA_TOOLCHAIN=gcc` (default `xcc`), with `XTENSA_GCC_ROOT`/`XTENSA_GCC_SUPPORT` pointing at a build of github.com/EA5JQP/xtensa-gcc-venus (default: `$XTENSA_GCC_VENUS`, else `../xtensa-gcc-venus` next to this repo); builds in its `xtensa-gcc-build` container. No HiFi4 intrinsics in C, soft float (~15x slower than the FPU; `apps/fp_bench`): keep float out of GCC hot paths. `audio_fw` runs with either. For GCC, `cmake/lsf_sources.cmake` compiles LSF from a patched copy in the build tree. GCC aligns only what C requires: byte arrays or byte-only structs used as words need an explicit `aligned` (xt-clang aligned them by itself).
 - CMake options: `CSK6_CHIP` = `CSK6001` (default, production silicon) or `CSK6001_MPW` (engineering sample; compiles out the AP2CP sub-IRQ support), defined in `cmake/sdk.cmake`. `DSP_UART_LOG` (CP prints on UART2 TX @ PB8; check the pin is free first; UART2 is also the OpenRTX console). It is defined in the **app's** `CMakeLists.txt` (hello_world, lsf_test), not in the SDK; `apps/audio_fw` has no console at all and uses the diag words instead (its options: `AUDIO_FW_TEST_TONE`, `AUDIO_FW_TRACE`, `AUDIO_FW_DEFINES`, see `apps/audio_fw/README.md`).

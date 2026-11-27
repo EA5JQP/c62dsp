@@ -110,7 +110,7 @@ ls ~/tools/jlink-venus/Devices 2>/dev/null
 
 ### ARM image via lisa (inside the container)
 The container needs the probe: add `--device /dev/bus/usb` (or `--privileged`) to the
-`csk6` `docker run` in `create_containers.sh` and recreate it. Then:
+`csk6` `docker run` in `tools/create_containers.sh` and recreate it. Then:
 
 ```bash
 docker exec -w $PWD/OpenRTX csk6 lisa zep flash --runner jlink      # [doc] command, [untested] on c62
@@ -134,7 +134,7 @@ g
 qc
 ```
 
-`flash_c62.sh` currently writes ARM @ `0x0` and DSP @ `0x100000` as **flash
+`tools/flash_c62.sh` currently writes ARM @ `0x0` and DSP @ `0x100000` as **flash
 offsets** (cskburn). `loadbin` needs the **CPU address**, so it's offset + `0x18000000`.
 
 ### Connecting when the firmware breaks SWD

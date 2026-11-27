@@ -340,7 +340,7 @@ Findings:
 1. **Optional stock-radio extras** (accepted without them) (`dist/c62-openrtx-dsp/README.md`): voice prompts,
    M17 RX, start/stop and knob power cycles, 1-hour soak; listen for the new jitter buffer and
    DAC standby (first prompt after a quiet period complete).
-2. **Default `dsp_firmware.bin`**: `build_c62.sh` builds `audio_fw` now, but OpenRTX pins the
+2. **Default `dsp_firmware.bin`**: `tools/build_c62.sh` builds `audio_fw` now, but OpenRTX pins the
    stock image's SHA-256 (`C62_DSP_FIRMWARE_SHA256`); the open image is flashed separately for now.
 3. Optional:
    - move XOS's own globals to Data RAM 0 as well;

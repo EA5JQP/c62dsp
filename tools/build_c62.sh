@@ -2,14 +2,14 @@
 # Build the CP (DSP) app in the hifi4-dev container, then the ARM firmware
 # (OpenRTX, which embeds the DSP image) in the csk6 container.
 #
-#   ./build_c62.sh                 # apps/audio_fw
-#   APP=hello_world ./build_c62.sh # another app under apps/
-#   DSP_ONLY=1 ./build_c62.sh      # skip the ARM build
-#   CMAKE_ARGS="-DCSK6_CHIP=CSK6001_MPW" ./build_c62.sh
+#   tools/build_c62.sh                 # apps/audio_fw
+#   APP=hello_world tools/build_c62.sh # another app under apps/
+#   DSP_ONLY=1 tools/build_c62.sh      # skip the ARM build
+#   CMAKE_ARGS="-DCSK6_CHIP=CSK6001_MPW" tools/build_c62.sh
 
 set -e
 
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="${APP:-audio_fw}"
 APP_DIR="$PROJECT_ROOT/apps/$APP"
 BUILD_DIR="$PROJECT_ROOT/build/$APP"

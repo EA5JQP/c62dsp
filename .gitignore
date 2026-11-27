@@ -10,7 +10,7 @@ OpenRTX/build/
 .DS_Store
 
 # Cadence Xtensa toolchain / core archives: licensed and too large for git
-docs/*.tar.zst
+docker/*.tar.zst
 
 # Vendor datasheets: linked from the docs, not redistributed
 docs/*.pdf
