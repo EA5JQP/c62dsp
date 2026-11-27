@@ -48,8 +48,8 @@ XOS lacks same-priority time-slicing, so semaphores prevent CPU starvation.
 ## Build & Flash
 
 ```bash
-./build_c62.sh    # Builds DSP (hifi4 container) + ARM (csk6 container)
-./flash_c62.sh    # Flashes both, prompts for BOOT mode
+tools/build_c62.sh    # Builds DSP (hifi4 container) + ARM (csk6 container)
+tools/flash_c62.sh    # Flashes both, prompts for BOOT mode
 ```
 
 After flashing, power-cycle in NORMAL mode to boot. The ARM outputs diag values every second.

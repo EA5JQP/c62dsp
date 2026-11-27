@@ -1,26 +1,35 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 EA5JQP
-# Usage: sudo tools/create_containers.sh
-# Creates both containers with bind mounts for building.
+# Usage: tools/create_containers.sh   (with docker: sudo, unless in group docker)
+# Creates both containers with bind mounts for building. The repo is mounted at
+# the same absolute path inside. HIFI4_CONTAINER / CSK6_CONTAINER rename them.
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HIFI4_IMAGE="${HIFI4_IMAGE:-hifi4-dsp-env:test}"
+HIFI4_CONTAINER="${HIFI4_CONTAINER:-hifi4-dev}"
+CSK6_CONTAINER="${CSK6_CONTAINER:-csk6}"
+# docker, or rootless podman (DOCKER=... to choose)
+DOCKER="${DOCKER:-$(command -v docker || command -v podman)}"
+[ -n "$DOCKER" ] || { echo "Neither docker nor podman found"; exit 1; }
+# Rootless podman: keep the user's uid in the container, don't relabel the repo.
+RUN_OPTS=()
+case "$DOCKER" in *podman) RUN_OPTS=(--userns=keep-id --security-opt label=disable) ;; esac
 
 set -e
 
-echo "=== Recreating hifi4-dev with bind mount ==="
-docker stop hifi4-dev 2>/dev/null || true
-docker rm   hifi4-dev 2>/dev/null || true
-docker run -d --name hifi4-dev \
+echo "=== Recreating $HIFI4_CONTAINER with bind mount ==="
+"$DOCKER" stop "$HIFI4_CONTAINER" 2>/dev/null || true
+"$DOCKER" rm   "$HIFI4_CONTAINER" 2>/dev/null || true
+"$DOCKER" run -d --name "$HIFI4_CONTAINER" "${RUN_OPTS[@]}" \
   -v "$PROJECT_ROOT:$PROJECT_ROOT" \
   -w "$PROJECT_ROOT" \
   "$HIFI4_IMAGE" \
   tail -f /dev/null
 
-echo "=== Creating csk6 with bind mount ==="
-docker stop csk6 2>/dev/null || true
-docker rm   csk6 2>/dev/null || true
+echo "=== Creating $CSK6_CONTAINER with bind mount ==="
+"$DOCKER" stop "$CSK6_CONTAINER" 2>/dev/null || true
+"$DOCKER" rm   "$CSK6_CONTAINER" 2>/dev/null || true
 
 DEVICE_OPT=""
 if [ -e "/dev/ttyUSB0" ]; then
@@ -29,7 +38,7 @@ else
   echo "Warning: /dev/ttyUSB0 not found, starting csk6 container without serial device mapping."
 fi
 
-docker run -d --name csk6 \
+"$DOCKER" run -d --name "$CSK6_CONTAINER" "${RUN_OPTS[@]}" \
   -v "$PROJECT_ROOT:$PROJECT_ROOT" \
   -w "$PROJECT_ROOT/OpenRTX" \
   $DEVICE_OPT \
@@ -37,11 +46,11 @@ docker run -d --name csk6 \
   tail -f /dev/null
 
 echo "=== Installing build dependencies in csk6 ==="
-docker exec -u root csk6 apt-get update -qq
-docker exec -u root csk6 apt-get install -y -qq meson cmake libcodec2-dev python3-pip
-docker exec -u root csk6 pip install --upgrade meson
-docker exec -u root csk6 apt-get remove -y -qq meson
+"$DOCKER" exec -u root "$CSK6_CONTAINER" apt-get update -qq
+"$DOCKER" exec -u root "$CSK6_CONTAINER" apt-get install -y -qq meson cmake libcodec2-dev python3-pip
+"$DOCKER" exec -u root "$CSK6_CONTAINER" pip install --upgrade meson
+"$DOCKER" exec -u root "$CSK6_CONTAINER" apt-get remove -y -qq meson
 
 echo "Done. Both containers are running with bind mounts."
-echo "  hifi4-dev -> DSP builds via: docker exec hifi4-dev ..."
-echo "  csk6      -> ARM builds via: docker exec csk6 lisa zep exec ..."
+echo "  $HIFI4_CONTAINER -> DSP builds (tools/build_c62.sh)"
+echo "  $CSK6_CONTAINER -> ARM builds via lisa (tools/build_c62.sh), cskburn (tools/flash_c62.sh)"

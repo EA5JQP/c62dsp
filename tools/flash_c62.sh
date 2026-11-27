@@ -8,6 +8,10 @@ ARM_DIR="$PROJECT_ROOT/OpenRTX"
 PORT="${PORT:-/dev/ttyUSB0}"
 BAUD="${BAUD:-115200}"
 DSP_FLASH_ADDR="0x100000"
+CSK6_CONTAINER="${CSK6_CONTAINER:-csk6}"
+# docker, or rootless podman (DOCKER=... to choose)
+DOCKER="${DOCKER:-$(command -v docker || command -v podman)}"
+[ -n "$DOCKER" ] || { echo "Neither docker nor podman found"; exit 1; }
 
 echo "=== Step 1: Flashing ARM Firmware ==="
 ARM_HEX="$ARM_DIR/build/zephyr/zephyr.hex"
@@ -15,14 +19,14 @@ ARM_BIN="$ARM_DIR/build/zephyr/zephyr.bin"
 
 read -p "Connect device in BOOT mode and press Enter to flash ARM firmware (OpenRTX)..."
 
-if docker exec csk6 test -f "$ARM_HEX" 2>/dev/null; then
-    docker exec csk6 lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" 0x000000 "$ARM_HEX"
+if "$DOCKER" exec "$CSK6_CONTAINER" test -f "$ARM_HEX" 2>/dev/null; then
+    "$DOCKER" exec "$CSK6_CONTAINER" lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" 0x000000 "$ARM_HEX"
 else
     if [ ! -f "$ARM_BIN" ]; then
         echo "No ARM firmware found at $ARM_HEX or $ARM_BIN!"
         exit 1
     fi
-    docker exec csk6 lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" 0x000000 "$ARM_BIN"
+    "$DOCKER" exec "$CSK6_CONTAINER" lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" 0x000000 "$ARM_BIN"
 fi
 
 echo ""
@@ -33,7 +37,7 @@ if [ ! -f "$PROJECT_ROOT/dsp_firmware.bin" ]; then
     echo "No DSP firmware found at $PROJECT_ROOT/dsp_firmware.bin!"
     exit 1
 fi
-docker exec csk6 lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" "$DSP_FLASH_ADDR" "$PROJECT_ROOT/dsp_firmware.bin"
+"$DOCKER" exec "$CSK6_CONTAINER" lisa zep exec cskburn -s "$PORT" -C 6 -b "$BAUD" "$DSP_FLASH_ADDR" "$PROJECT_ROOT/dsp_firmware.bin"
 
 echo ""
 echo "=== All done! ==="

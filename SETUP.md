@@ -1,7 +1,8 @@
 # Setup: building and flashing the c62 DSP image
 
-Everything here was done on Fedora with **podman** (the repo scripts say `docker`; use
-`podman` or alias it). All commands run from the repo root.
+Everything here was done on Fedora with rootless **podman**. The scripts in `tools/` use
+`docker` if installed, else `podman` (`DOCKER=...` overrides). All commands run from the repo
+root.
 
 ## 1. Toolchain container (DSP builds)
 
@@ -17,7 +18,10 @@ To build the image: put Cadence's `XtensaTools_RI_2021_7_linux.tar.zst` and
 `venus_hifi4_linux-2021.7.tar.zst` (licensed, not in git) into `docker/`, then
 `podman build -t hifi4-dsp-env:test docker/`.
 
-(If the container does not exist: `podman run -d --name hifi4-dev -v "$PWD:$PWD" -w "$PWD" hifi4-dsp-env:test tail -f /dev/null`.)
+If the container does not exist, `tools/create_containers.sh` creates it (and the `csk6`
+container for the lisa ARM build); or by hand:
+`podman run -d --name hifi4-dev --userns=keep-id -v "$PWD:$PWD" -w "$PWD" hifi4-dsp-env:test tail -f /dev/null`.
+A container with another name works too: `HIFI4_CONTAINER=<name> tools/build_c62.sh`.
 
 ## 2. Build a DSP app
 
@@ -33,7 +37,7 @@ Apps: `hello_world` (diag counters), `npu_test`, `lsf_test` (LSF server bring-up
 milestone 1 of a DSP image compatible with OpenRTX's LSF audio client).
 `lsf_test` compiles the LSF server from
 `OpenRTX/platform/targets/c62/modules/lib/lsf/lsf_server/src`.
-`tools/build_c62.sh` does the same with `docker exec`; replace `docker` with `podman`.
+`tools/build_c62.sh` does the same (`DSP_ONLY=1` to skip the ARM build).
 
 ## 3. Flash the DSP over J-Link (fully automated, no serial adapter)
 

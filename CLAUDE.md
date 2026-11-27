@@ -6,13 +6,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A base for writing firmware for the HiFi4 DSP ("CP", Xtensa core `venus_hifi4`, RTOS XOS) of the ListenAI CSK6 on the c62 board. It is ListenAI's `hifi4-base` SDK (first commit = untouched vendor import) plus a c62 board port taken from the earlier `../helloworld_c62dsp` project. The ARM side ("AP", Cortex-M33, Zephyr/OpenRTX) lives in the `OpenRTX` submodule (branch `c62_dsp`). It embeds the DSP image, loads it into PSRAM and boots the CP.
 
+## Setup (new machine)
+
+1. **Clone with the submodule:** `git clone --recursive https://github.com/EA5JQP/c62dsp.git` (or `git submodule update --init`). `OpenRTX` is the EA5JQP fork, branch `c62_dsp`.
+2. **Container runtime:** docker, or rootless podman. The `tools/` scripts use whichever is installed (`DOCKER=` overrides). Every container bind-mounts the repo at the **same absolute path**.
+3. **DSP toolchain image** `hifi4-dsp-env:test`: `docker/Containerfile` plus Cadence's RI-2021.7 `XtensaTools` and `venus_hifi4` core archives, which are licensed and not in git (put them in `docker/`, then `podman build -t hifi4-dsp-env:test docker/`). Then `tools/create_containers.sh` creates `hifi4-dev` (DSP builds) and `csk6` (`listenai/csk6`: the lisa ARM build and cskburn for `tools/build_c62.sh` / `tools/flash_c62.sh`). Other container names: `HIFI4_CONTAINER`, `CSK6_CONTAINER`.
+4. **Joined images and stock radios** (`tools/build_flash_c62.sh`, `dist/*/`): image `localhost/openrtx-c62`, built from `docker/openrtx-c62/` (two `podman build` steps, listed at the top of `Containerfile.c62`). Also needed: an OpenRTX checkout (`ARM_SRC`, required) and a west workspace (`WEST_WS`, default `~/.cache/openrtx-c62-ws`) whose manifest is `OpenRTX/west.yml` with group filter `+csk6`, Zephyr in `zephyr-listenai`. The script mounts `ARM_SRC` at `<workspace>/OpenRTX`. The dist images come from the GitHub release `dist-2026-11-25` (`dist/c62-openrtx-dsp/README.md`).
+5. **Radio link:** a USB-serial adapter (CH340, `/dev/ttyUSB0`, user in group `dialout`) for cskburn. Optional: a J-Link on SWD with ListenAI's J-Link 7.58 in `~/tools/jlink-venus` (`JLINK_DIR`; `SETUP.md` section 3) and an OpenRTX built with `C62_ENABLE_SWD`. Optional: a local `.mcp.json` for the jlink MCP server (`docs/jlink.md` section 8).
+6. **Optional GNU toolchain:** a build of github.com/EA5JQP/xtensa-gcc-venus in `../xtensa-gcc-venus` or `$XTENSA_GCC_VENUS` (see below).
+
+Check the setup with `DSP_ONLY=1 tools/build_c62.sh`: it should print the path of `build/audio_fw/venus_cp.bin`.
+
 ## Build / flash
 
-No tests or linters. The toolchains live in Docker containers that bind-mount the repo at the same absolute path. The host has no Xtensa toolchain.
+No tests or linters. The toolchains live in containers (docker or podman) that bind-mount the repo at the same absolute path. The host has no Xtensa toolchain.
 
 ```bash
 git submodule update --init
-sudo tools/create_containers.sh             # hifi4-dev (image $HIFI4_IMAGE) + csk6 (listenai/csk6)
+tools/create_containers.sh                  # hifi4-dev (image $HIFI4_IMAGE) + csk6 (listenai/csk6)
 tools/build_c62.sh                          # apps/audio_fw -> build/audio_fw/venus_cp.{elf,bin,map} -> dsp_firmware.bin, then ARM build
 APP=foo DSP_ONLY=1 tools/build_c62.sh       # build only apps/foo
 CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON" tools/build_c62.sh   # audio_fw without codec access
