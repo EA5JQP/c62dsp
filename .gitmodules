@@ -1,4 +1,4 @@
 [submodule "OpenRTX"]
 	path = OpenRTX
-	url = git@github.com:EA5JQP/OpenRTX.git
+	url = https://github.com/EA5JQP/OpenRTX.git
 	branch = c62_dsp
