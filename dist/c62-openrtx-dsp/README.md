@@ -6,7 +6,8 @@ restore if needed.
 
 | File | Goes to | What |
 |---|---|---|
-| `openrtx_c62.bin` | `0x000000` | OpenRTX `af710205` (branch `c62-enable-swd`), **normal** build: speaker on, SWD pins in use |
+| `openrtx_c62_upstream.bin` | `0x000000` | **default** (2026-11-25): upstream OpenRTX `bc77d23d` ("c62: implement mic level"), unmodified normal build, same file as `../c62-openrtx-official/openrtx_c62.bin` |
+| `openrtx_c62.bin` | `0x000000` | older OpenRTX `af710205` (EA5JQP branch `c62-enable-swd`), normal build: audio clearly worse than upstream on radio #2. `OPENRTX=openrtx_c62.bin ./flash.sh` |
 | `dsp_firmware.bin` | `0x100000` | `apps/audio_fw` (hifi4-base): LSF + audio services, ADC01 capture, DAC01 playback |
 | `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus) |
 | `dsp_firmware_tone.bin` | `0x100000` | fallback: same without any codec access (1 kHz capture tone, playback discarded) |
