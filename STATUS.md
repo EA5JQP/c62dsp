@@ -24,7 +24,7 @@ GCC can't allocate the HiFi4 FPU registers (AE_DR) and compiles float C to soft 
 `modules/hwfp` gave GCC builds a hardware path (inline asm + 2-way SIMD loops: `vdot` 1.7
 cycles/element, `vtanh` 14) and `apps/hwfp_test` showed XOS saves the FPU (coprocessor 1)
 lazily across preemption. audio_fw doesn't use it, so both were removed to keep the
-repository to audio_fw; the last commit with them is `2061c3c`.
+repository to audio_fw; the last commit with them is `338fbb8`.
 
 ## 0'''. GCC builds (2026-11-15)
 
@@ -38,7 +38,7 @@ from a patched copy (`cmake/lsf_sources.cmake`). `npu_test` and `npu_bench` (lib
 cycles vs 89,330); npu_bench's HiFi4 matrix kernel in GCC inline asm: 1.53 MAC/cycle (xt-clang
 intrinsics 2.20, which bundle FLIX).
 
-## 0''. Caches enabled, NPU benchmark for FARGAN (2026-11-15)
+## 0''. Caches enabled, NPU benchmark (2026-11-15)
 
 **The CP ran without caches until now.** This core has no CACHEATTR register; its cache
 attributes are TLB entries (`XCHAL_HAVE_MIMIC_CACHEATTR`), all "bypass" out of reset. The stock
@@ -48,7 +48,7 @@ were uncached. `entry.S` now applies it with the toolchain's `cacheattr_set`. Ef
 25-30x faster; `audio_fw` on the SWD radio has 0 underruns and 0 codec FIFO faults (before: ~1
 underrun/min, ~1 FIFO fault per 17k frames); audio checked by ear on stock radio #1 (FM, M17).
 
-**FARGAN feasibility** (`apps/npu_bench`, the 13 matrix-vector products of one FARGAN subframe,
+**NPU vs HiFi4** (`apps/npu_bench`, the 13 matrix-vector products of a small neural vocoder's subframe,
 ~746k MACs; budget 750,000 cycles per 2.5 ms subframe):
 
 | | cycles / subframe | share |
@@ -61,8 +61,7 @@ NPU: 8-10 MAC/cycle on large layers, ~530 cycles fixed per call, exact against t
 at most 64 KB of matrix per call (silently wrong above; row splitting works), operands must be
 in Data RAM 1 (PSRAM reads give garbage), int4 weights (`q7q3`, low nibble first) only in the
 transposed layout (about 32k weights per call), no faster than int8. Memory is the constraint:
-FARGAN's int8 weights (~746 KB) exceed the 640 KB of Data RAM 1 left to the application, so
-int4 for the GRUs or the smaller model is needed.
+the 640 KB of Data RAM 1 left to the application hold at most ~640k int8 weights.
 
 Radios: #1 = our experiments (open `audio_fw`), #2 = official releases only (upstream OpenRTX
 `bc77d23d` + the pinned ListenAI DSP image, `dist/c62-openrtx-official/`; its stock backup in
