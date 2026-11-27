@@ -16,6 +16,15 @@ The C62 flash is 4 MB: OpenRTX `0x000000` (1 MB), DSP `0x100000` (1 MB), factory
 `0x200000`, settings `0x2B0000`, factory resources `0x350000`, **factory calibration `0x3B0000`**,
 channels `0x3C0000`. Flashing writes only the first two regions.
 
+The `.bin` files are not in git: they are attached to the GitHub release
+[`dist-2026-11-25`](https://github.com/EA5JQP/c62dsp/releases/tag/dist-2026-11-25).
+Download them into this folder; `flash.sh` checks them against `SHA256SUMS`:
+
+```bash
+gh release download dist-2026-11-25 -R EA5JQP/c62dsp -p '*.bin'
+sha256sum -c SHA256SUMS
+```
+
 ## What you need
 
 - USB-serial adapter on the radio's programming port (CH340 seen as `/dev/ttyUSB0`), your user in
