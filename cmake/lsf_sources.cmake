@@ -1,6 +1,8 @@
 # LSF server sources (ListenAI's inter-core framework, DSP side), compiled from
-# OpenRTX's vendored copy. Sets LSF_SERVER_DIR (include dir), LSF_SRCS and
-# LSF_COMPILE_OPTIONS (extra options for LSF_SRCS).
+# OpenRTX's vendored copy. Sets LSF_SERVER_DIR (include dir), LSF_SRCS,
+# LSF_COMPILE_OPTIONS (extra options for LSF_SRCS) and LSF_COMPAT_DIR: put it
+# first on the include path (BEFORE) so that <xtensa/xos.h> is the SDK's XOS,
+# not the toolchain's.
 #
 # With the GNU toolchain the sources are compiled from a patched copy in the
 # build tree (the OpenRTX submodule stays untouched). Two constructs only
@@ -46,3 +48,4 @@ else()
 endif()
 
 file(GLOB LSF_SRCS ${LSF_SERVER_DIR}/*.c)
+set(LSF_COMPAT_DIR ${CMAKE_CURRENT_LIST_DIR}/lsf_compat)

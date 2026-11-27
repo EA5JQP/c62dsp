@@ -35,7 +35,7 @@ set_source_files_properties(${AUDIO_FW_SRCS} PROPERTIES
     COMPILE_OPTIONS "-Wall;-Wextra;-Wno-unused-parameter")
 
 # <xtensa/xos.h> must resolve to the SDK's XOS, not the toolchain's.
-target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat)
+target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${LSF_COMPAT_DIR})
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${LSF_SERVER_DIR})
 
 # LSF sources: the SDK's XOS headers need xos.h first; lsf_assert.h routes their

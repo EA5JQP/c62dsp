@@ -9,7 +9,7 @@ include(${SDK_PATH}/cmake/lsf_sources.cmake)
 
 target_sources(${PROJECT_NAME} PRIVATE main.c ${LSF_SRCS})
 # <xtensa/xos.h> must be the SDK's XOS, not the toolchain's
-target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat)
+target_include_directories(${PROJECT_NAME} BEFORE PRIVATE ${LSF_COMPAT_DIR})
 target_include_directories(${PROJECT_NAME} PRIVATE ${LSF_SERVER_DIR})
 # The SDK XOS headers are order-sensitive: xos.h first
 set_source_files_properties(${LSF_SRCS} PROPERTIES COMPILE_OPTIONS "-include;xos.h;${LSF_COMPILE_OPTIONS}")
