@@ -52,7 +52,7 @@ Third-party code keeps its own license and copyright notices:
 
 | Component | License |
 |---|---|
-| ListenAI `hifi4-base` SDK (`modules/bsp`, `driver`, `urpc`, `opicpy`, `debug`, `apps/hello_world`, `sdk_vars.cmake`), imported unmodified in the first commit | Apache-2.0, as ListenAI confirmed (2026-11), `LICENSES/Apache-2.0.txt`; per-file headers are kept as they are (some say BSD-3-Clause, some carry a ChipSky Technology copyright). Files changed here say so at the top |
+| ListenAI `hifi4-base` SDK (`modules/bsp`, `driver`, `urpc`, `opicpy`, `debug`, `apps/hello_world`, `sdk_vars.cmake`), imported unmodified in the first commit | Apache-2.0: upstream now ships a `LICENSE` with the same sources, as ListenAI confirmed (2026-11); copy in `LICENSES/Apache-2.0.txt`; per-file headers are kept as they are (some say BSD-3-Clause, some carry a ChipSky Technology copyright). Files changed here say so at the top |
 | `modules/debug` tinyprintf | LGPL-2.1-or-later |
 | `modules/xos` (Cadence XOS) | MIT-style, see the file headers |
 | `third_party/luna` (ListenAI `libluna.a`) | Apache-2.0, `third_party/luna/LICENSE` |
