@@ -1,6 +1,6 @@
 # Project status
 
-Last update: 2026-11-15. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
+Last update: 2026-11-28. Goal (`docs/milestone2-plan.md`): replace ListenAI's closed DSP image
 (`dsp_firmware.bin` at flash `0x100000`) with one built from this repo, which OpenRTX's c62 audio
 driver (`csk6_codec.c`) accepts **unmodified**.
 
@@ -17,7 +17,18 @@ Branch `c62-audio-fw` (see "Repository state").
 
 ---
 
-## 0. Latest: hardware floating point under GCC (2026-11-16, removed 2026-11-20)
+## 0. Latest: GCC with hardware floating point (2026-11-28)
+
+xtensa-gcc-venus now compiles `float` to the HiFi4 FPU with xt-clang's calling convention
+(floats in `aed0`..`aed15`; objects from both compilers link together), at about xt-clang's
+speed. Its GCC testsuite run (88,571 passes) found and fixed literal, long-loop, `va_arg` and
+LRA bugs before this build. `audio_fw` built with it (`build/audio_fw_gcc`, 130,356 bytes;
+`dist/c62-openrtx-dsp/dsp_firmware_gcc_fpu.bin`): flashed over SWD it boots like the xt-clang
+image (DIAG0 `2A000008`, 17 RPCs, state `0x0C`, no faults), and flashed over serial (DSP only)
+the audio tested fine on air. How to build: `README.md`, "Building with the GNU toolchain".
+The soft-float limits in the two GCC entries below no longer apply.
+
+## 0''''. Hardware floating point under GCC (2026-11-16, removed 2026-11-20)
 
 GCC can't allocate the HiFi4 FPU registers (AE_DR) and compiles float C to soft float
 (`apps/fp_bench`: multiply-add 113 vs 7.1 cycles, `tanhf` 2,365 vs 363 with xt-clang).

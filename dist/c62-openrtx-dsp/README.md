@@ -9,7 +9,8 @@ restore if needed.
 | `openrtx_c62_upstream.bin` | `0x000000` | **default** (2026-11-25): upstream OpenRTX `bc77d23d` ("c62: implement mic level"), unmodified normal build, same file as `../c62-openrtx-official/openrtx_c62.bin` |
 | `openrtx_c62.bin` | `0x000000` | older OpenRTX `af710205` (EA5JQP branch `c62-enable-swd`), normal build: audio clearly worse than upstream on radio #2. `OPENRTX=openrtx_c62.bin ./flash.sh` |
 | `dsp_firmware.bin` | `0x100000` | `apps/audio_fw` (hifi4-base): LSF + audio services, ADC01 capture, DAC01 playback |
-| `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus) |
+| `dsp_firmware_gcc.bin` | `0x100000` | `apps/audio_fw` built with GCC (`XTENSA_TOOLCHAIN=gcc`, github.com/EA5JQP/xtensa-gcc-venus), older soft-float toolchain |
+| `dsp_firmware_gcc_fpu.bin` | `0x100000` | the same with xtensa-gcc-venus's hardware floating point (2026-11-28; tested on air). Built locally, not in the release yet. `DSP=dsp_firmware_gcc_fpu.bin ./flash.sh` |
 | `dsp_firmware_tone.bin` | `0x100000` | fallback: same without any codec access (1 kHz capture tone, playback discarded) |
 
 The C62 flash is 4 MB: OpenRTX `0x000000` (1 MB), DSP `0x100000` (1 MB), factory resources

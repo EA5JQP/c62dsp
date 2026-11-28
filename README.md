@@ -29,6 +29,52 @@ For a stock radio, use `dist/c62-openrtx-dsp/` (backup, flash, restore).
 Build options: `APP=<dir under apps/>` (e.g. `hello_world`, `lsf_test`,
 `npu_test`), `DSP_ONLY=1`, `CMAKE_ARGS="-DAUDIO_FW_TEST_TONE=ON -DCSK6_CHIP=CSK6001_MPW"`.
 
+## Building with the GNU toolchain (xtensa-gcc-venus)
+
+The DSP apps also build without Cadence's tools, with
+[xtensa-gcc-venus](https://github.com/EA5JQP/xtensa-gcc-venus): GCC 14.2, binutils
+and newlib for this core, with hardware floating point (`float` on the HiFi4 FPU,
+xt-clang's calling convention, so objects from both compilers can be linked
+together). `audio_fw` runs with either compiler.
+
+1. Build the toolchain once (podman, about 25 min), next to this repository:
+
+   ```bash
+   cd .. && git clone https://github.com/EA5JQP/xtensa-gcc-venus.git
+   cd xtensa-gcc-venus && ./build.sh      # -> x-tools/xtensa-venus-elf/, image xtensa-gcc-build
+   ```
+
+   Elsewhere: `export XTENSA_GCC_VENUS=/path/to/xtensa-gcc-venus`.
+
+2. Build an app with `-DXTENSA_TOOLCHAIN=gcc`, in the toolchain's `xtensa-gcc-build`
+   image (it has CMake). Mount the parent directory so that `../xtensa-gcc-venus`
+   resolves at the same path:
+
+   ```bash
+   R=$PWD; podman run --rm --userns=keep-id --security-opt label=disable \
+       -v "$(dirname "$R"):$(dirname "$R")" -w "$R" xtensa-gcc-build bash -c \
+       "cmake -S apps/audio_fw -B build/audio_fw_gcc -DSDK_PATH=$R -DXTENSA_TOOLCHAIN=gcc &&
+        cmake --build build/audio_fw_gcc -j"
+   ```
+
+   The image is `build/audio_fw_gcc/venus_cp.bin` (other apps: change `apps/audio_fw`).
+   `tools/build_c62.sh` uses Cadence's container and doesn't build with GCC.
+
+3. Flash only the DSP region (`0x100000`), keeping the radio's OpenRTX:
+   - over SWD: `JLINK_DIR=~/tools/jlink-venus tools/flash_dsp_jlink.sh build/audio_fw_gcc/venus_cp.bin`
+     (`SETUP.md` section 3), then check it with `tools/afw_diag.sh`;
+   - over the serial cable, in BOOT mode (copy the image into `dist/c62-openrtx-dsp/` first):
+     `cd dist/c62-openrtx-dsp && . ./common.sh && boot_mode && cskburn --verify-all 0x100000 venus_cp.bin`.
+
+   On a stock radio use `dist/c62-openrtx-dsp/flash.sh` with `DSP=<image>` (it writes
+   OpenRTX too, after a backup).
+
+Differences from xt-clang: no HiFi4 intrinsics in C and no SIMD vectorization (2-way SIMD
+goes through the toolchain's `hwfp` library, in assembly); `double` is software; GCC
+contracts `a * b + c` into `madd.s` (`-ffp-contract=off` for xt-clang's results); GCC
+aligns only what C requires (byte-only objects used as words need `aligned`). LSF is
+compiled from a patched copy for GCC (`cmake/lsf_sources.cmake`).
+
 ## Layout
 
 ```

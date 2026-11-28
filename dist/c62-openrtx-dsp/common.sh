@@ -7,7 +7,7 @@ PORT="${PORT:-/dev/ttyUSB0}"
 BAUD="${BAUD:-115200}"     # proven; faster rates may work with your adapter
 CHIP="${CHIP:-venus}"      # CSK6 family name for cskburn
 FLASH_SIZE=0x400000        # C62: 4 MB QSPI flash
-DIR="$(cd "$(dirname "$0")" && pwd)"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # also when sourced by hand
 
 cskburn() {
     if [ -n "$DRY_RUN" ]; then echo "[dry run] cskburn -s $PORT -C $CHIP -b $BAUD $*"; return 0; fi
