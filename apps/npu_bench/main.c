@@ -268,7 +268,8 @@ static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32
 	}
 }
 #else
-/* GCC: the same kernel in inline assembly (GCC has no HiFi4 intrinsics). */
+/* GCC: the same kernel in inline assembly (GCC has no HiFi4 intrinsics).
+   The AE_DR registers it uses are clobbers: GCC keeps floats there too. */
 static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32_t n, uint32_t k)
 {
 	uint32_t row = 0;
@@ -290,7 +291,8 @@ static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32
 			"ae_srai64 aed0, aed0, 8\n\tae_srai64 aed1, aed1, 8\n\t"
 			"ae_movad32.l %[r0], aed0\n\tae_movad32.l %[r1], aed1"
 			: [r0] "=a"(r0), [r1] "=a"(r1), [w0] "+a"(w0), [w1] "+a"(w1), [px] "+a"(px)
-			: [cnt] "a"(k / 4) : "memory");
+			: [cnt] "a"(k / 4)
+			: "memory", "aed0", "aed1", "aed2", "aed3", "aed4");
 		out[row] = r0;
 		out[row + 1] = r1;
 	}
@@ -309,7 +311,8 @@ static void matvec_hifi4(const int8_t *w, const int16_t *x, int32_t *out, uint32
 			"ae_srai64 aed0, aed0, 8\n\t"
 			"ae_movad32.l %[r0], aed0"
 			: [r0] "=a"(r0), [w0] "+a"(w0), [px] "+a"(px)
-			: [cnt] "a"(k / 4) : "memory");
+			: [cnt] "a"(k / 4)
+			: "memory", "aed0", "aed2", "aed4");
 		out[row] = r0;
 	}
 }
