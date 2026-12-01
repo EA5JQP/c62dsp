@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 EA5JQP
+#
+# Neural networks for the c62's NPU (LUNA, the CSK6's "venus" platform):
+# - Linger: PyTorch quantization-aware training for ListenAI's NPUs;
+# - Thinker: tpacker (packs the ONNX graph Linger exports into a model
+#   resource) and the x86 executor (runs that resource on an emulation of
+#   the NPU: the reference output the DSP must reproduce).
+# CPU only, no CUDA. See tools/nn/README.md.
+#
+#   podman build -t c62-nn tools/nn
+#
+# Linger 3.1.1 and Thinker 3.1 (b9961deb) are the current pair; the CSK6 is
+# their platform "venus" (Linger: platform: venus in the config). Thinker
+# b9961deb is also where c62dsp's third_party/luna (libluna.a) comes from.
+FROM docker.io/library/python:3.10-slim
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends \
+        git ca-certificates cmake make gcc g++ && rm -rf /var/lib/apt/lists/*
+
+# CPU-only PyTorch, and Linger's other pins (its requirements.txt)
+RUN pip install --no-cache-dir torch==2.0.0+cpu torchvision==0.15.1+cpu \
+        torchaudio==2.0.1+cpu --extra-index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir onnx==1.13.1 protobuf==3.20.3 numpy==1.23.5 \
+        PyYAML==6.0.3 cffi==1.15.1 packaging==25.0 setuptools
+
+# Linger, built for the CPU (C++ extension, no CUDA)
+ARG LINGER_COMMIT=e761ce2
+RUN git clone https://github.com/LISTENAI/linger.git /opt/linger && \
+    git -C /opt/linger checkout -q $LINGER_COMMIT && \
+    cd /opt/linger && LINGER_CPU_ONLY=1 python setup.py sdist && \
+    LINGER_CPU_ONLY=1 pip install --no-cache-dir --no-build-isolation dist/*.tar.gz && \
+    cd / && python -c "import linger"
+
+# Thinker: tpacker, and the x86 executor for the venus platform
+ARG THINKER_COMMIT=b9961deb1a49fdadf713cd10081ead5c82bff59a
+RUN git clone https://github.com/LISTENAI/thinker.git /opt/thinker && \
+    git -C /opt/thinker checkout -q $THINKER_COMMIT && \
+    pip install --no-cache-dir --no-deps /opt/thinker/tools && \
+    cmake -S /opt/thinker -B /opt/thinker/build -DCMAKE_BUILD_TYPE=Release \
+        -DTHINKER_TARGET_PLATFORM=VENUS -DTHINKER_SHARED_LIB=ON \
+        -DTHINKER_PROFILE=OFF -DTHINKER_RESULT_DUMP=OFF -DTHINKER_USE_MOSS=OFF && \
+    cmake --build /opt/thinker/build -j "$(nproc)" && \
+    tpacker -h > /dev/null
+
+ENV PATH=/opt/thinker/bin:$PATH LD_LIBRARY_PATH=/opt/thinker/bin
+WORKDIR /work
