@@ -19,6 +19,3 @@ dist/*/backup_*/
 # Per-machine Claude Code MCP config (see docs/jlink.md, section 8)
 .mcp.json
 
-# tools/nn: generated (nn.sh)
-tools/nn/out/
-tools/nn/thinker/

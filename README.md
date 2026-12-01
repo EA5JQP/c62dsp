@@ -77,10 +77,9 @@ compiled from a patched copy for GCC (`cmake/lsf_sources.cmake`).
 
 ## Neural networks on the NPU
 
-`tools/nn/` builds neural networks for the NPU in a container (Linger for
-quantization-aware training, Thinker to pack and run them), and
-`apps/thinker_demo` runs one on the radio and checks its outputs against
-Thinker's emulation of the NPU: see `tools/nn/README.md`.
+Neural networks for the NPU (training with Linger, packing and running with
+Thinker, and a demo app built against this repository) are developed in a
+separate repository, c62-nn.
 
 ## Layout
 
@@ -90,8 +89,7 @@ boards/c62/          boot header + linker script + entry.S + diag helpers
 cmake/sdk.cmake      stand-in for ListenAI's (unavailable) cmake/sdk.py tooling
 modules/             vendor SDK libraries: xos, bsp, driver, debug(dbg), urpc, opicpy
 OpenRTX/             [submodule] ARM firmware that loads/boots the DSP
-tools/               build, flash and container scripts; J-Link helpers (see docs/jlink.md);
-                     tools/nn: neural networks for the NPU (tools/nn/README.md)
+tools/               build, flash and container scripts; J-Link helpers (see docs/jlink.md)
 docs/                J-Link guide, mailbox/IPC investigation, history from helloworld_c62dsp
 ```
 
